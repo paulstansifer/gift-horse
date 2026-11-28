@@ -4,6 +4,7 @@ import { BusyError, type Store } from './store';
 const PEOPLE_COLS = ['id', 'name', 'birthMonth', 'birthDay', 'nearChristmas', 'archived', 'version'] as const;
 const GIFT_COLS = [
   'id', 'name', 'notes', 'state', 'location', 'personId', 'event', 'year', 'createdAt', 'updatedAt', 'version',
+  'position',
 ] as const;
 
 type Cell = string | number | boolean | Date;
@@ -52,9 +53,11 @@ function giftToRow(g: Gift): Cell[] {
     textCell(g.createdAt),
     textCell(g.updatedAt),
     g.version,
+    g.position ?? '',
   ];
 }
 function rowToGift(r: unknown[]): Gift {
+  const position = r[11] === '' || r[11] === null || r[11] === undefined ? undefined : Number(r[11]);
   return {
     id: str(r[0]),
     name: str(r[1]),
@@ -67,19 +70,29 @@ function rowToGift(r: unknown[]): Gift {
     createdAt: str(r[8]),
     updatedAt: str(r[9]),
     version: num(r[10]),
+    // Rows from before the position column existed have none; giftPosition() falls back to createdAt.
+    ...(position !== undefined && Number.isFinite(position) ? { position } : {}),
   };
 }
 
 export class SheetStore implements Store {
+  private cache = new Map<string, GoogleAppsScript.Spreadsheet.Sheet>();
+
   constructor(private ss: GoogleAppsScript.Spreadsheet.Spreadsheet) {}
 
   private sheet(name: string, cols: readonly string[]): GoogleAppsScript.Spreadsheet.Sheet {
+    const cached = this.cache.get(name);
+    if (cached) return cached;
     let sh = this.ss.getSheetByName(name);
     if (!sh) {
       sh = this.ss.insertSheet(name);
-      sh.getRange(1, 1, 1, cols.length).setValues([[...cols]]).setFontWeight('bold');
       sh.setFrozenRows(1);
     }
+    // New sheet, or columns added since it was created: (re)write the header row.
+    if (sh.getLastColumn() < cols.length) {
+      sh.getRange(1, 1, 1, cols.length).setValues([[...cols]]).setFontWeight('bold');
+    }
+    this.cache.set(name, sh);
     return sh;
   }
   private people() {

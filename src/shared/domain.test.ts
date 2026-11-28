@@ -14,6 +14,10 @@ import {
   nextBirthdayYear,
   personPlan,
   validateTarget,
+  endPosition,
+  giftPosition,
+  insertPosition,
+  sortGifts,
 } from './domain';
 import type { Gift, Person } from './types';
 
@@ -188,5 +192,35 @@ describe('giftTarget / targetKey', () => {
     expect(targetKey(giftTarget(gift({ location: 'personBucket', event: '', year: null })))).toBe('personBucket|p1');
     expect(targetKey(giftTarget(gift({ location: 'sharedBucket', personId: '', event: '', year: null })))).toBe('sharedBucket');
     expect(targetKey({ location: 'event', personId: 'p1', event: 'christmas', year: 2026 })).toBe(targetKey(giftTarget(gift())));
+  });
+});
+
+describe('gift order', () => {
+  const at = (id: string, position?: number, createdAt = '2026-01-01T00:00:00Z') => gift({ id, position, createdAt });
+
+  it('falls back to createdAt for gifts without a position', () => {
+    expect(giftPosition(at('a', undefined, '2026-01-01T00:00:01Z'))).toBe(Date.parse('2026-01-01T00:00:01Z'));
+    expect(sortGifts([at('b', 5), at('a', 9), at('c', 1)]).map((g) => g.id)).toEqual(['c', 'b', 'a']);
+  });
+
+  it('places at the end, never before now', () => {
+    expect(endPosition([at('a', 10), at('b', 20)], '1970-01-01T00:00:00Z')).toBe(21);
+    expect(endPosition([at('a', 10)], '1970-01-01T00:00:01Z')).toBe(1000);
+  });
+
+  it('inserts between neighbours or before the first', () => {
+    const list = [at('a', 10), at('b', 20)];
+    expect(insertPosition(list, 'b', '1970-01-01T00:00:00Z')).toEqual({ position: 15, renumbered: [] });
+    expect(insertPosition(list, 'a', '1970-01-01T00:00:00Z').position).toBeLessThan(10);
+    expect(insertPosition(list, null, '1970-01-01T00:00:00Z').position).toBe(21);
+    expect(insertPosition(list, 'missing', '1970-01-01T00:00:00Z').position).toBe(21);
+  });
+
+  it('renumbers when neighbours tie', () => {
+    const list = [at('a'), at('b'), at('c')]; // same createdAt, no positions
+    const { position, renumbered } = insertPosition(list, 'b', '2026-02-01T00:00:00Z');
+    const merged = sortGifts([...list.map((g) => renumbered.find((r) => r.id === g.id) ?? g), at('new', position)]);
+    expect(merged.map((g) => g.id)).toEqual(['a', 'new', 'b', 'c']);
+    expect(new Set(merged.map(giftPosition)).size).toBe(4);
   });
 });

@@ -27,6 +27,11 @@ export interface Gift {
   createdAt: string;
   updatedAt: string;
   version: number;
+  /**
+   * Sort key within its list (ascending). Older rows without one fall back to the createdAt timestamp in
+   * ms; use giftPosition() rather than reading this directly.
+   */
+  position?: number;
 }
 
 /** Where a gift lives. */
@@ -48,9 +53,11 @@ export type Request =
   | { op: 'createPerson'; id?: string; fields: PersonFields }
   | { op: 'updatePerson'; id: string; expectedVersion: number; fields: Partial<PersonFields> }
   | { op: 'deletePerson'; id: string; expectedVersion: number }
-  | { op: 'createGift'; id?: string; fields: GiftFields; target: Target }
+  /** `position` defaults to the end of the target list. */
+  | { op: 'createGift'; id?: string; fields: GiftFields; target: Target; position?: number }
   | { op: 'updateGift'; id: string; expectedVersion: number; fields: Partial<GiftFields> }
-  | { op: 'moveGift'; id: string; expectedVersion: number; target: Target }
+  /** Moves into target (which may be the gift's current list) just before gift `before`, or at the end. */
+  | { op: 'moveGift'; id: string; expectedVersion: number; target: Target; before?: string | null }
   | { op: 'copyGift'; id: string; newId?: string; target: Target }
   | { op: 'deleteGift'; id: string; expectedVersion: number }
   /** Re-insert a previously deleted gift (undo). Keeps id and createdAt; version is bumped. */

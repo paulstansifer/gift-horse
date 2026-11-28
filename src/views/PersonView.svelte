@@ -2,9 +2,8 @@
   import { app } from '../store.svelte';
   import { href } from '../router.svelte';
   import { formatBirthday, personBucket, personPlan, sharedBucket } from '../shared/domain';
-  import type { EventKind, Gift, Target } from '../shared/types';
+  import type { EventKind, Target } from '../shared/types';
   import GiftList from '../components/GiftList.svelte';
-  import type { GiftAction } from '../components/types';
 
   let { id }: { id: string } = $props();
 
@@ -14,33 +13,7 @@
   const future = $derived(person ? personBucket(app.snapshot, person.id) : []);
   const shared = $derived(sharedBucket(app.snapshot));
 
-  const eventName = (e: EventKind) => (e === 'christmas' ? 'Christmas' : 'Birthday');
   const eventTarget = (event: EventKind, year: number): Target => ({ location: 'event', personId: id, event, year });
-
-  const toBuckets = (): GiftAction[] => [
-    { label: '→ Future', hover: true, title: "Move to this person's future bucket", run: (g) => app.moveGift(g.id, g.version, { location: 'personBucket', personId: id }) },
-    { label: '→ Shared', hover: true, title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
-  ];
-
-  /** "←" / "← (copy)": move or copy into the next upcoming event. */
-  const pullActions = (): GiftAction[] => {
-    const t = plan.targets[0];
-    if (!t) return [];
-    const dest = eventTarget(t.event, t.year);
-    const name = `${eventName(t.event)} ${t.year}`;
-    return [
-      { label: '←', hover: true, title: `Move into ${name}`, run: (g: Gift) => app.moveGift(g.id, g.version, dest) },
-      { label: '← (copy)', hover: true, title: `Copy into ${name}; the original stays here`, run: (g: Gift) => app.copyGift(g.id, dest) },
-    ];
-  };
-
-  const futureActions = (): GiftAction[] => [
-    ...pullActions(),
-    { label: '→ Shared', hover: true, title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
-  ];
-  const sharedActions = (): GiftAction[] => [
-    ...pullActions(),
-  ];
 </script>
 
 {#if !person}
@@ -61,7 +34,6 @@
           title={`${person.name}'s future ideas`}
           gifts={future}
           target={{ location: 'personBucket', personId: person.id }}
-          actions={futureActions}
           empty="Nothing here yet."
         />
       </div>
@@ -70,7 +42,6 @@
           title="Shared ideas"
           gifts={shared}
           target={{ location: 'sharedBucket' }}
-          actions={sharedActions}
           empty="Nothing here yet."
         />
       </div>
@@ -85,7 +56,6 @@
               title={ev.event === 'christmas' ? 'Christmas' : `🎂 Birthday · ${formatBirthday(person, y.year)}`}
               gifts={ev.gifts}
               target={eventTarget(ev.event, y.year)}
-              actions={toBuckets}
               empty="No gifts yet."
             />
           </div>

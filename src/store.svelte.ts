@@ -1,13 +1,17 @@
 import { handle } from '../backend/handlers';
 import { MemoryStore } from '../backend/store';
 import { HttpApi, IS_MOCK, MockApi, type Api } from './api';
-import { giftTarget, targetKey } from './shared/domain';
+import { giftPosition, giftTarget, targetKey } from './shared/domain';
 import type { Gift, GiftFields, PersonFields, Request, Snapshot, Target } from './shared/types';
 
 const SETTINGS_KEY = 'gift-horse-settings';
 
-/** A deleted gift kept in memory so it can be undone. `key` is the list it was in. */
+/**
+ * A panel left in a list after a gift leaves it: `deleted` (offers undo) or `moved` by dragging (offers
+ * to leave a copy behind). `gift` is the gift as it was; `key` is the list it was in.
+ */
 export interface Tombstone {
+  kind: 'deleted' | 'moved';
   gift: Gift;
   key: string;
 }
@@ -60,12 +64,12 @@ class AppState {
     void this.refresh();
   }
 
-  /** Replace the snapshot; forget tombstones for gifts that exist again (failed delete, or restored). */
+  /** Replace the snapshot; forget deleted-tombstones for gifts that exist again (failed delete, or restored). */
   private setSnapshot(s: Snapshot) {
     this.snapshot = s;
-    if (this.tombstones.length > 0) {
+    if (this.tombstones.some((t) => t.kind === 'deleted')) {
       const ids = new Set(s.gifts.map((g) => g.id));
-      const kept = this.tombstones.filter((t) => !ids.has(t.gift.id));
+      const kept = this.tombstones.filter((t) => t.kind !== 'deleted' || !ids.has(t.gift.id));
       if (kept.length !== this.tombstones.length) this.tombstones = kept;
     }
   }
@@ -131,36 +135,53 @@ class AppState {
   }
 
   // ---- convenience wrappers ----
-  createGift(fields: GiftFields, target: Target) {
-    this.send({ op: 'createGift', id: newId(), fields, target });
+  createGift(fields: GiftFields, target: Target, position?: number) {
+    this.send({ op: 'createGift', id: newId(), fields, target, ...(position !== undefined ? { position } : {}) });
   }
   updateGift(id: string, expectedVersion: number, fields: Partial<GiftFields>) {
     this.send({ op: 'updateGift', id, expectedVersion, fields });
   }
-  moveGift(id: string, expectedVersion: number, target: Target) {
-    this.send({ op: 'moveGift', id, expectedVersion, target });
+  moveGift(id: string, expectedVersion: number, target: Target, before: string | null = null) {
+    return this.send({ op: 'moveGift', id, expectedVersion, target, before });
   }
-  copyGift(id: string, target: Target) {
-    this.send({ op: 'copyGift', id, newId: newId(), target });
+  /** Move by drag and drop; leaves a "moved" panel in the old list when the gift changes lists. */
+  dragGift(gift: Gift, target: Target, before: string | null) {
+    const from = targetKey(giftTarget(gift));
+    const to = targetKey(target);
+    if (!this.moveGift(gift.id, gift.version, target, before)) return;
+    // Any earlier "moved" panel for this gift in either list is stale now (e.g. it was dragged back).
+    this.tombstones = this.tombstones.filter((t) => !(t.kind === 'moved' && t.gift.id === gift.id && (t.key === to || t.key === from)));
+    if (from !== to) this.tombstones.push({ kind: 'moved', gift: { ...gift }, key: from });
+  }
+  /** Recreate a dragged-away gift where it used to be, with its current name/notes and original state. */
+  leaveCopy(id: string) {
+    const t = this.tombstones.find((x) => x.kind === 'moved' && x.gift.id === id);
+    if (!t) return;
+    const cur = this.snapshot.gifts.find((g) => g.id === id) ?? t.gift;
+    this.createGift({ name: cur.name, notes: cur.notes, state: t.gift.state }, giftTarget(t.gift), giftPosition(t.gift));
+    this.dismissMoved(id);
+  }
+  dismissMoved(id: string) {
+    this.tombstones = this.tombstones.filter((x) => !(x.kind === 'moved' && x.gift.id === id));
   }
   deleteGift(id: string, expectedVersion: number) {
     const gift = this.snapshot.gifts.find((g) => g.id === id);
     if (this.send({ op: 'deleteGift', id, expectedVersion }) && gift) {
-      this.tombstones.push({ gift: { ...gift }, key: targetKey(giftTarget(gift)) });
+      this.tombstones.push({ kind: 'deleted', gift: { ...gift }, key: targetKey(giftTarget(gift)) });
     }
   }
-  /** Deleted gifts that were in the given list, to render as undo panels. */
-  deletedFor(target: Target): Tombstone[] {
+  /** Deleted/moved-away gifts that were in the given list, to render as panels. */
+  tombstonesFor(target: Target): Tombstone[] {
     const key = targetKey(target);
     return this.tombstones.filter((t) => t.key === key);
   }
   undoDelete(id: string) {
-    const t = this.tombstones.find((x) => x.gift.id === id);
+    const t = this.tombstones.find((x) => x.kind === 'deleted' && x.gift.id === id);
     if (!t) return;
     if (this.send({ op: 'restoreGift', gift: t.gift })) this.dismissDeleted(id);
   }
   dismissDeleted(id: string) {
-    this.tombstones = this.tombstones.filter((x) => x.gift.id !== id);
+    this.tombstones = this.tombstones.filter((x) => !(x.kind === 'deleted' && x.gift.id === id));
   }
   createPerson(fields: PersonFields) {
     this.send({ op: 'createPerson', id: newId(), fields });

@@ -113,4 +113,48 @@ describe('handlers', () => {
     const r = call({ op: 'deleteGift', id: 'gift-scarf', expectedVersion: 1 });
     expect(!r.ok && r.error).toBe('BUSY');
   });
+
+  describe('ordering', () => {
+    const xmas = { location: 'event', personId: 'person-mom', event: 'christmas', year: 2026 } as const;
+    const order = (s: Snapshot) =>
+      s.gifts
+        .filter((g) => g.location === 'event')
+        .sort((a, b) => (a.position ?? 0) - (b.position ?? 0))
+        .map((g) => g.id);
+
+    beforeEach(() => {
+      ok(call({ op: 'createGift', id: 'gift-socks', fields: { name: 'Socks', notes: '', state: 'idea' }, target: xmas }));
+      ok(call({ op: 'createGift', id: 'gift-books', fields: { name: 'Books', notes: '', state: 'idea' }, target: xmas }));
+    });
+
+    it('appends new gifts in creation order', () => {
+      expect(order(ok(call({ op: 'getAll' })))).toEqual(['gift-scarf', 'gift-socks', 'gift-books']);
+    });
+
+    it('reorders within a list without bumping neighbours', () => {
+      const s = ok(call({ op: 'moveGift', id: 'gift-books', expectedVersion: 1, target: xmas, before: 'gift-socks' }));
+      expect(order(s)).toEqual(['gift-scarf', 'gift-books', 'gift-socks']);
+      expect(s.gifts.find((g) => g.id === 'gift-socks')?.version).toBe(1);
+      const s2 = ok(call({ op: 'moveGift', id: 'gift-scarf', expectedVersion: 1, target: xmas, before: null }));
+      expect(order(s2)).toEqual(['gift-books', 'gift-socks', 'gift-scarf']);
+    });
+
+    it('moves into another list at a given spot and creates at an explicit position', () => {
+      ok(call({ op: 'createGift', id: 'gift-mug01', fields: { name: 'Mug', notes: '', state: 'idea' }, target: { location: 'sharedBucket' } }));
+      const s = ok(call({ op: 'moveGift', id: 'gift-socks', expectedVersion: 1, target: { location: 'sharedBucket' }, before: 'gift-mug01' }));
+      const shared = s.gifts.filter((g) => g.location === 'sharedBucket').sort((a, b) => a.position! - b.position!);
+      expect(shared.map((g) => g.id)).toEqual(['gift-socks', 'gift-mug01']);
+      const socks = s.gifts.find((g) => g.id === 'gift-socks')!;
+      const scarf = s.gifts.find((g) => g.id === 'gift-scarf')!;
+      const books = s.gifts.find((g) => g.id === 'gift-books')!;
+      const mid = (scarf.position! + books.position!) / 2;
+      const s2 = ok(call({ op: 'createGift', id: 'gift-socks2', fields: { name: socks.name, notes: '', state: 'idea' }, target: xmas, position: mid }));
+      expect(order(s2)).toEqual(['gift-scarf', 'gift-socks2', 'gift-books']);
+    });
+
+    it('rejects a non-finite position', () => {
+      const r = call({ op: 'createGift', fields: { name: 'X', notes: '', state: 'idea' }, target: xmas, position: NaN });
+      expect(r.ok).toBe(false);
+    });
+  });
 });

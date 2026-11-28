@@ -4,9 +4,12 @@
   import { app } from '../store.svelte';
   import Linkify from './Linkify.svelte';
   import DuplicateBadge from './DuplicateBadge.svelte';
-  import type { GiftAction } from './types';
+  import { drag, startDrag } from '../dnd.svelte';
 
-  let { gift, actions = [] }: { gift: Gift; actions?: GiftAction[] } = $props();
+  let {
+    gift,
+    draggable = false,
+  }: { gift: Gift; draggable?: boolean } = $props();
 
   let editing = $state<null | 'name' | 'notes'>(null);
   let nameVal = $state('');
@@ -14,8 +17,6 @@
   let box: HTMLElement | undefined = $state();
 
   const states = $derived(allowedStates(gift));
-  const rowActions = $derived(actions.filter((a) => !a.hover));
-  const hoverActions = $derived(actions.filter((a) => a.hover));
   const hasNotes = $derived(gift.notes.trim() !== '');
   const others = $derived(duplicatesOf(app.snapshot, gift));
 
@@ -77,7 +78,25 @@
   }
 </script>
 
-<li class="gift" class:purchased={gift.state === 'purchased'} bind:this={box} {onfocusout}>
+<li
+  class="gift"
+  class:purchased={gift.state === 'purchased'}
+  class:dragging={drag.id === gift.id}
+  data-gift-id={gift.id}
+  bind:this={box}
+  {onfocusout}
+>
+  {#if draggable && !editing}
+    <!-- Pointer-only affordance (moving gifts is drag-only). -->
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
+    <div class="grip" title="Drag to move" onpointerdown={(e) => box && startDrag(e, gift, box)}>
+      <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">
+        <circle cx="2" cy="2" r="1.2" /><circle cx="6" cy="2" r="1.2" />
+        <circle cx="2" cy="7" r="1.2" /><circle cx="6" cy="7" r="1.2" />
+        <circle cx="2" cy="12" r="1.2" /><circle cx="6" cy="12" r="1.2" />
+      </svg>
+    </div>
+  {/if}
   <div class="top">
     <div class="states" role="group" aria-label="State">
       {#each states as s (s)}
@@ -109,9 +128,6 @@
             <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" /></svg>
           </button>
         {/if}
-        {#each hoverActions as a (a.label)}
-          <button class="btn small" title={a.title} onclick={() => a.run(gift)}>{a.label}</button>
-        {/each}
         <button class="btn small icon" title="Delete" aria-label="Delete" onclick={remove}>
           <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M3.8 4l.7 9.5h7l.7-9.5M6.7 7v4M9.3 7v4" /></svg>
         </button>
@@ -139,21 +155,49 @@
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="notes" title="Click to edit" onclick={notesClick}><Linkify text={gift.notes} /></div>
     {/if}
-    <div class="actions">
-      {#each rowActions as a (a.label)}
-        <button class="btn small" class:primary={a.primary} title={a.title} onclick={() => a.run(gift)}>{a.label}</button>
-      {/each}
-    </div>
   {/if}
 </li>
 
 <style>
   .gift {
+    position: relative;
     list-style: none;
     padding: 0.25rem 0.2rem;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
+  }
+  .gift.dragging {
+    opacity: 0.35;
+  }
+  /* Sits in the card's left padding so showing it doesn't shift anything. */
+  .grip {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -0.9rem;
+    width: 1.1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--muted);
+    cursor: grab;
+    touch-action: none;
+    opacity: 0;
+    border-radius: 4px;
+  }
+  .gift:hover .grip,
+  .gift.dragging .grip {
+    opacity: 1;
+  }
+  .grip:hover {
+    color: var(--text);
+    background: var(--accent-soft);
+  }
+  @media (hover: none) {
+    .grip {
+      opacity: 0.45;
+    }
   }
   .top {
     position: relative;
@@ -231,11 +275,5 @@
   .row {
     display: flex;
     gap: 0.5rem;
-  }
-  .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.35rem;
-    align-items: center;
   }
 </style>

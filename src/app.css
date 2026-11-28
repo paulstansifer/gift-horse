@@ -263,3 +263,22 @@ textarea {
 .toast .btn {
   color: white;
 }
+
+/* drag and drop (see dnd.svelte.ts; positioning is set inline there) */
+.drag-ghost {
+  list-style: none;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.22);
+  opacity: 0.95;
+}
+.drag-ghost .grip {
+  opacity: 1 !important;
+}
+body.dragging-gift,
+body.dragging-gift * {
+  cursor: grabbing !important;
+  user-select: none;
+  -webkit-user-select: none;
+}

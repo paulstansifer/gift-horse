@@ -1,7 +1,10 @@
 import {
   applyMove,
   DomainError,
+  endPosition,
   giftTarget,
+  insertPosition,
+  listGifts,
   makeCopy,
   targetFields,
   clampState,
@@ -85,6 +88,7 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
     case 'createGift': {
       validateGiftFields(req.fields);
       validateTarget(req.target, s.people);
+      if (req.position !== undefined && !Number.isFinite(req.position)) throw new DomainError('INVALID', 'Bad position');
       const id = pickId(req.id, (i) => s.gifts.some((g) => g.id === i), deps);
       store.insertGift({
         id,
@@ -95,6 +99,7 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
         createdAt: now,
         updatedAt: now,
         version: 1,
+        position: req.position ?? endPosition(listGifts(s, req.target), now),
       });
       return;
     }
@@ -112,14 +117,18 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
       const g = findGift(s, req.id);
       checkVersion(g.version, req.expectedVersion, 'gift');
       validateTarget(req.target, s.people);
-      store.updateGift({ ...applyMove(g, req.target), version: g.version + 1, updatedAt: now });
+      const list = listGifts(s, req.target).filter((x) => x.id !== g.id);
+      const { position, renumbered } = insertPosition(list, req.before, now);
+      // Respacing neighbours only changes their sort key, so it doesn't bump their version.
+      for (const r of renumbered) store.updateGift(r);
+      store.updateGift({ ...applyMove(g, req.target), position, version: g.version + 1, updatedAt: now });
       return;
     }
     case 'copyGift': {
       const g = findGift(s, req.id);
       validateTarget(req.target, s.people);
       const id = pickId(req.newId, (i) => s.gifts.some((x) => x.id === i), deps);
-      store.insertGift(makeCopy(g, req.target, id, now));
+      store.insertGift({ ...makeCopy(g, req.target, id, now), position: endPosition(listGifts(s, req.target), now) });
       return;
     }
     case 'restoreGift': {
@@ -139,6 +148,7 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
         createdAt: typeof g.createdAt === 'string' && g.createdAt !== '' ? g.createdAt : now,
         updatedAt: now,
         version: (Number.isInteger(g.version) && g.version > 0 ? g.version : 0) + 1,
+        position: typeof g.position === 'number' && Number.isFinite(g.position) ? g.position : endPosition(listGifts(s, target), now),
       });
       return;
     }

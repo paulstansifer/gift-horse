@@ -10,7 +10,7 @@
 <div class="card">
   <GiftList
     title="General gift ideas"
-    subtitle="Not tied to anyone yet. Pull them into an event from any plan screen."
+    subtitle="Not tied to anyone yet. Drag them into an event from anyone's page."
     gifts={sharedBucket(app.snapshot)}
     target={{ location: 'sharedBucket' }}
     empty="No shared ideas yet."

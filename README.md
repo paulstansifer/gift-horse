@@ -32,7 +32,8 @@ sheet acts as the API. The app itself is a static site hosted on GitHub Pages.
      script: *Advanced → Go to … (unsafe)*).
 6. Copy the **Web app URL** (ends in `/exec`).
 
-The `People` and `Gifts` tabs are created automatically on first use.
+The `People` and `Gifts` tabs are created automatically on first use, and columns added in later versions (e.g.
+`position`, the gift order) are added to the header row automatically.
 
 > Updating the backend later: paste the new `Code.gs`, then **Deploy → Manage deployments → ✏️ → Version: New
 > version → Deploy**. The URL stays the same.

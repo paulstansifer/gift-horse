@@ -176,8 +176,57 @@ export function sharedBucket(s: Snapshot): Gift[] {
   return sortGifts(s.gifts.filter((g) => g.location === 'sharedBucket'));
 }
 
+/** A gift's sort key within its list (see Gift.position). */
+export function giftPosition(g: Pick<Gift, 'position' | 'createdAt'>): number {
+  if (typeof g.position === 'number' && Number.isFinite(g.position)) return g.position;
+  const t = Date.parse(g.createdAt);
+  return Number.isFinite(t) ? t : 0;
+}
+
 export function compareGifts(a: Gift, b: Gift): number {
-  return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+  return giftPosition(a) - giftPosition(b) || a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
+
+/** Gifts in the list identified by target, sorted. */
+export function listGifts(s: Snapshot, t: Target): Gift[] {
+  const key = targetKey(t);
+  return sortGifts(s.gifts.filter((g) => targetKey(giftTarget(g)) === key));
+}
+
+/** Position after everything in `list` (and no earlier than `now`, so new gifts sort like before). */
+export function endPosition(list: Gift[], now: string): number {
+  const t = Date.parse(now);
+  const max = list.reduce((m, g) => Math.max(m, giftPosition(g)), -Infinity);
+  return Math.max(Number.isFinite(t) ? t : 0, max + 1);
+}
+
+const RENUMBER_STEP = 1000;
+
+/**
+ * Position for inserting into `list` (sorted, not containing the moving gift) just before gift `before`
+ * (or at the end when null / not found). If there's no room between the neighbours (equal or adjacent
+ * floats), the list is renumbered: `renumbered` holds the gifts whose positions changed.
+ */
+export function insertPosition(
+  list: Gift[],
+  before: string | null | undefined,
+  now: string,
+): { position: number; renumbered: Gift[] } {
+  const idx = before ? list.findIndex((g) => g.id === before) : -1;
+  if (idx < 0) return { position: endPosition(list, now), renumbered: [] };
+  const next = giftPosition(list[idx]);
+  const prev = idx > 0 ? giftPosition(list[idx - 1]) : next - 2 * RENUMBER_STEP;
+  const mid = prev + (next - prev) / 2;
+  if (prev < mid && mid < next) return { position: mid, renumbered: [] };
+
+  // No room: respace the whole list, leaving a gap at idx.
+  const base = giftPosition(list[0]);
+  const renumbered: Gift[] = [];
+  list.forEach((g, i) => {
+    const p = base + (i < idx ? i : i + 1) * RENUMBER_STEP;
+    if (p !== giftPosition(g) || g.position === undefined) renumbered.push({ ...g, position: p });
+  });
+  return { position: base + idx * RENUMBER_STEP, renumbered };
 }
 
 export function sortGifts(gs: Gift[]): Gift[] {
