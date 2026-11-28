@@ -22,16 +22,17 @@
     { label: '→ Shared', hover: true, title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
   ];
 
-  /** "← Christmas 2026" / "← Christmas 2026 (copy)" for each active event. */
-  const pullActions = (): GiftAction[] =>
-    plan.targets.flatMap((t) => {
-      const dest = eventTarget(t.event, t.year);
-      const name = `${eventName(t.event)} ${t.year}`;
-      return [
-        { label: `← ${name}`, title: `Move into ${name}`, run: (g: Gift) => app.moveGift(g.id, g.version, dest) },
-        { label: `← ${name} (copy)`, title: `Copy into ${name}; the original stays here`, run: (g: Gift) => app.copyGift(g.id, dest) },
-      ];
-    });
+  /** "←" / "← (copy)": move or copy into the next upcoming event. */
+  const pullActions = (): GiftAction[] => {
+    const t = plan.targets[0];
+    if (!t) return [];
+    const dest = eventTarget(t.event, t.year);
+    const name = `${eventName(t.event)} ${t.year}`;
+    return [
+      { label: '←', hover: true, title: `Move into ${name}`, run: (g: Gift) => app.moveGift(g.id, g.version, dest) },
+      { label: '← (copy)', hover: true, title: `Copy into ${name}; the original stays here`, run: (g: Gift) => app.copyGift(g.id, dest) },
+    ];
+  };
 
   const futureActions = (): GiftAction[] => [
     ...pullActions(),

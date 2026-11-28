@@ -16,6 +16,7 @@
   const states = $derived(allowedStates(gift));
   const rowActions = $derived(actions.filter((a) => !a.hover));
   const hoverActions = $derived(actions.filter((a) => a.hover));
+  const hasNotes = $derived(gift.notes.trim() !== '');
   const others = $derived(duplicatesOf(app.snapshot, gift));
 
   function focusWhen(node: HTMLElement, active: boolean) {
@@ -33,7 +34,8 @@
     const fields: { name?: string; notes?: string } = {};
     const name = nameVal.trim();
     if (name !== '' && name !== gift.name) fields.name = name;
-    if (notesVal !== gift.notes) fields.notes = notesVal;
+    const notes = notesVal.trim() === '' ? '' : notesVal;
+    if (notes !== gift.notes) fields.notes = notes;
     editing = null;
     if (Object.keys(fields).length > 0) app.updateGift(gift.id, gift.version, fields);
   }
@@ -102,6 +104,11 @@
       <button class="name" title="Click to edit" onclick={() => start('name')}>{gift.name}</button>
       {#if others.length > 0}<DuplicateBadge items={others} />{/if}
       <div class="hover-actions">
+        {#if !hasNotes}
+          <button class="btn small icon" title="Add notes" aria-label="Add notes" onclick={() => start('notes')}>
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" /></svg>
+          </button>
+        {/if}
         {#each hoverActions as a (a.label)}
           <button class="btn small" title={a.title} onclick={() => a.run(gift)}>{a.label}</button>
         {/each}
@@ -127,14 +134,10 @@
       <button class="btn small" onmousedown={(e) => e.preventDefault()} onclick={cancel}>Cancel</button>
     </div>
   {:else}
-    {#if gift.notes}
+    {#if hasNotes}
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <!-- svelte-ignore a11y_no_static_element_interactions -->
       <div class="notes" title="Click to edit" onclick={notesClick}><Linkify text={gift.notes} /></div>
-    {:else}
-      <button class="notes-empty" title="Add notes" aria-label="Add notes" onclick={() => start('notes')}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" /></svg>
-      </button>
     {/if}
     <div class="actions">
       {#each rowActions as a (a.label)}
@@ -147,7 +150,7 @@
 <style>
   .gift {
     list-style: none;
-    padding: 0.4rem 0.2rem 0.7rem;
+    padding: 0.25rem 0.2rem;
     display: flex;
     flex-direction: column;
     gap: 0.35rem;
@@ -157,13 +160,6 @@
     display: flex;
     align-items: center;
     gap: 0.5rem;
-  }
-  .gift:not(:last-child)::after {
-    content: '';
-    width: 33%;
-    border-bottom: 1px solid var(--line);
-    align-self: center;
-    margin-top: 0.45rem;
   }
   .hover-actions {
     position: absolute;
@@ -214,7 +210,7 @@
     background: none;
     padding: 0;
     font: inherit;
-    font-weight: 600;
+    font-weight: 400;
     text-align: left;
     color: inherit;
     cursor: text;
@@ -226,26 +222,11 @@
   .name-input {
     flex: 1;
     min-width: 0;
-    font-weight: 600;
   }
   .notes {
     font-size: 0.9rem;
     color: var(--muted);
     cursor: text;
-  }
-  .notes-empty {
-    align-self: flex-start;
-    border: none;
-    background: none;
-    padding: 0 0.2rem;
-    font-size: 0.95rem;
-    cursor: pointer;
-    color: var(--muted);
-    opacity: 0.6;
-    line-height: 0;
-  }
-  .notes-empty:hover {
-    opacity: 1;
   }
   .row {
     display: flex;
