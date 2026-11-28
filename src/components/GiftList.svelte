@@ -2,6 +2,8 @@
   import type { Gift, Target } from '../shared/types';
   import { app } from '../store.svelte';
   import GiftCard from './GiftCard.svelte';
+  import DeletedPanel from './DeletedPanel.svelte';
+  import { compareGifts } from '../shared/domain';
   import GiftEditor from './GiftEditor.svelte';
   import type { GiftAction } from './types';
 
@@ -23,6 +25,16 @@
   } = $props();
 
   let adding = $state(false);
+
+  /** Gifts plus undo panels for recently deleted ones, in their original order. */
+  const entries = $derived.by(() => {
+    const deleted = target ? app.deletedFor(target) : [];
+    const all = [
+      ...gifts.map((g) => ({ gift: g, deleted: false })),
+      ...deleted.map((t) => ({ gift: t.gift, deleted: true })),
+    ];
+    return deleted.length > 0 ? all.sort((a, b) => compareGifts(a.gift, b.gift)) : all;
+  });
 </script>
 
 <section class="gift-list">
@@ -47,12 +59,16 @@
       />
     </div>
   {/if}
-  {#if gifts.length === 0}
+  {#if entries.length === 0}
     <p class="muted empty">{empty}</p>
   {:else}
     <ul>
-      {#each gifts as g (g.id)}
-        <GiftCard gift={g} actions={actions(g)} />
+      {#each entries as e (e.gift.id)}
+        {#if e.deleted}
+          <DeletedPanel gift={e.gift} />
+        {:else}
+          <GiftCard gift={e.gift} actions={actions(e.gift)} />
+        {/if}
       {/each}
     </ul>
   {/if}

@@ -82,6 +82,23 @@ describe('handlers', () => {
     expect(!r.ok && r.error).toBe('NOT_FOUND');
   });
 
+  it('restores a deleted gift with the same id/createdAt and a bumped version', () => {
+    const before = ok(call({ op: 'getAll' })).gifts[0];
+    ok(call({ op: 'deleteGift', id: 'gift-scarf', expectedVersion: 1 }));
+    const s = ok(call({ op: 'restoreGift', gift: before }));
+    expect(s.gifts).toHaveLength(1);
+    expect(s.gifts[0]).toMatchObject({ id: 'gift-scarf', name: 'Scarf', notes: 'https://x', state: 'purchased', createdAt: before.createdAt, version: 2 });
+  });
+
+  it('refuses to restore a gift that exists, or whose person is gone', () => {
+    const before = ok(call({ op: 'getAll' })).gifts[0];
+    const r1 = call({ op: 'restoreGift', gift: before });
+    expect(!r1.ok && r1.error).toBe('CONFLICT');
+    ok(call({ op: 'deletePerson', id: 'person-mom', expectedVersion: 1 }));
+    const r2 = call({ op: 'restoreGift', gift: before });
+    expect(!r2.ok && r2.error).toBe('NOT_FOUND');
+  });
+
   it('validates input', () => {
     const r = call({ op: 'createGift', fields: { name: '  ', notes: '', state: 'idea' }, target: { location: 'sharedBucket' } });
     expect(!r.ok && r.error).toBe('INVALID');

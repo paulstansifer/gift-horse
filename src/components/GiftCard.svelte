@@ -69,7 +69,7 @@
   }
 
   function remove() {
-    if (confirm(`Delete "${gift.name}"?`)) app.deleteGift(gift.id, gift.version);
+    app.deleteGift(gift.id, gift.version);
   }
 </script>
 

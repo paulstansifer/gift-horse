@@ -52,7 +52,9 @@ export type Request =
   | { op: 'updateGift'; id: string; expectedVersion: number; fields: Partial<GiftFields> }
   | { op: 'moveGift'; id: string; expectedVersion: number; target: Target }
   | { op: 'copyGift'; id: string; newId?: string; target: Target }
-  | { op: 'deleteGift'; id: string; expectedVersion: number };
+  | { op: 'deleteGift'; id: string; expectedVersion: number }
+  /** Re-insert a previously deleted gift (undo). Keeps id and createdAt; version is bumped. */
+  | { op: 'restoreGift'; gift: Gift };
 
 export type ErrorCode = 'CONFLICT' | 'NOT_FOUND' | 'INVALID' | 'UNAUTHORIZED' | 'BUSY' | 'INTERNAL';
 

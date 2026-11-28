@@ -1,9 +1,16 @@
 import { handle } from '../backend/handlers';
 import { MemoryStore } from '../backend/store';
 import { HttpApi, IS_MOCK, MockApi, type Api } from './api';
-import type { GiftFields, PersonFields, Request, Snapshot, Target } from './shared/types';
+import { giftTarget, targetKey } from './shared/domain';
+import type { Gift, GiftFields, PersonFields, Request, Snapshot, Target } from './shared/types';
 
 const SETTINGS_KEY = 'gift-horse-settings';
+
+/** A deleted gift kept in memory so it can be undone. `key` is the list it was in. */
+export interface Tombstone {
+  gift: Gift;
+  key: string;
+}
 
 export interface Settings {
   url: string;
@@ -28,6 +35,7 @@ const now = () => new Date().toISOString();
 
 class AppState {
   snapshot = $state<Snapshot>({ people: [], gifts: [] });
+  tombstones = $state<Tombstone[]>([]);
   loaded = $state(false);
   loading = $state(false);
   pending = $state(0);
@@ -52,6 +60,16 @@ class AppState {
     void this.refresh();
   }
 
+  /** Replace the snapshot; forget tombstones for gifts that exist again (failed delete, or restored). */
+  private setSnapshot(s: Snapshot) {
+    this.snapshot = s;
+    if (this.tombstones.length > 0) {
+      const ids = new Set(s.gifts.map((g) => g.id));
+      const kept = this.tombstones.filter((t) => !ids.has(t.gift.id));
+      if (kept.length !== this.tombstones.length) this.tombstones = kept;
+    }
+  }
+
   showToast(message: string, kind: 'error' | 'info' = 'error') {
     this.toast = { message, kind };
     clearTimeout(this.toastTimer);
@@ -65,7 +83,7 @@ class AppState {
       const r = await this.api.call({ op: 'getAll' });
       if (this.pending > 0) return; // a write started meanwhile; its response will be fresher
       if (r.ok) {
-        this.snapshot = r.snapshot;
+        this.setSnapshot(r.snapshot);
         this.loaded = true;
       } else {
         this.showToast(r.message);
@@ -78,13 +96,13 @@ class AppState {
   }
 
   /** Apply a write optimistically, then send it. Writes are sent one at a time, in order. */
-  send(req: Request) {
+  send(req: Request): boolean {
     const local = handle(req, new MemoryStore($state.snapshot(this.snapshot)), { newId, now });
     if (!local.ok) {
       this.showToast(local.message);
-      return;
+      return false;
     }
-    this.snapshot = local.snapshot;
+    this.setSnapshot(local.snapshot);
     this.pending++;
     const gen = this.generation;
     this.queue = this.queue.then(async () => {
@@ -93,11 +111,11 @@ class AppState {
         if (gen !== this.generation) return; // an earlier write failed; drop this one
         const r = await this.api.call(req);
         if (r.ok) {
-          if (this.pending === 1) this.snapshot = r.snapshot;
+          if (this.pending === 1) this.setSnapshot(r.snapshot);
         } else {
           failed = true;
           this.generation++;
-          if (r.snapshot) this.snapshot = r.snapshot;
+          if (r.snapshot) this.setSnapshot(r.snapshot);
           this.showToast(r.message, r.error === 'CONFLICT' ? 'info' : 'error');
         }
       } catch (e) {
@@ -109,6 +127,7 @@ class AppState {
         if (failed && this.pending === 0) void this.refresh();
       }
     });
+    return true;
   }
 
   // ---- convenience wrappers ----
@@ -125,7 +144,23 @@ class AppState {
     this.send({ op: 'copyGift', id, newId: newId(), target });
   }
   deleteGift(id: string, expectedVersion: number) {
-    this.send({ op: 'deleteGift', id, expectedVersion });
+    const gift = this.snapshot.gifts.find((g) => g.id === id);
+    if (this.send({ op: 'deleteGift', id, expectedVersion }) && gift) {
+      this.tombstones.push({ gift: { ...gift }, key: targetKey(giftTarget(gift)) });
+    }
+  }
+  /** Deleted gifts that were in the given list, to render as undo panels. */
+  deletedFor(target: Target): Tombstone[] {
+    const key = targetKey(target);
+    return this.tombstones.filter((t) => t.key === key);
+  }
+  undoDelete(id: string) {
+    const t = this.tombstones.find((x) => x.gift.id === id);
+    if (!t) return;
+    if (this.send({ op: 'restoreGift', gift: t.gift })) this.dismissDeleted(id);
+  }
+  dismissDeleted(id: string) {
+    this.tombstones = this.tombstones.filter((x) => x.gift.id !== id);
   }
   createPerson(fields: PersonFields) {
     this.send({ op: 'createPerson', id: newId(), fields });
@@ -134,7 +169,9 @@ class AppState {
     this.send({ op: 'updatePerson', id, expectedVersion, fields });
   }
   deletePerson(id: string, expectedVersion: number) {
-    this.send({ op: 'deletePerson', id, expectedVersion });
+    if (this.send({ op: 'deletePerson', id, expectedVersion })) {
+      this.tombstones = this.tombstones.filter((t) => t.gift.personId !== id); // can't be restored without the person
+    }
   }
 }
 

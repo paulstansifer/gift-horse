@@ -8,6 +8,8 @@ import {
   makeCopy,
   activeYear,
   duplicatesOf,
+  giftTarget,
+  targetKey,
   normalizeTitle,
   nextBirthdayYear,
   personPlan,
@@ -177,5 +179,14 @@ describe('duplicatesOf', () => {
   });
   it('shared-bucket gifts never count as same recipient', () => {
     expect(duplicatesOf(snap, shared).every((d) => !d.sameRecipient)).toBe(true);
+  });
+});
+
+describe('giftTarget / targetKey', () => {
+  it('round-trips a gift to its list key', () => {
+    expect(targetKey(giftTarget(gift()))).toBe('event|p1|christmas|2026');
+    expect(targetKey(giftTarget(gift({ location: 'personBucket', event: '', year: null })))).toBe('personBucket|p1');
+    expect(targetKey(giftTarget(gift({ location: 'sharedBucket', personId: '', event: '', year: null })))).toBe('sharedBucket');
+    expect(targetKey({ location: 'event', personId: 'p1', event: 'christmas', year: 2026 })).toBe(targetKey(giftTarget(gift())));
   });
 });

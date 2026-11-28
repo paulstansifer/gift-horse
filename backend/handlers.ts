@@ -1,6 +1,7 @@
 import {
   applyMove,
   DomainError,
+  giftTarget,
   makeCopy,
   targetFields,
   clampState,
@@ -119,6 +120,26 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
       validateTarget(req.target, s.people);
       const id = pickId(req.newId, (i) => s.gifts.some((x) => x.id === i), deps);
       store.insertGift(makeCopy(g, req.target, id, now));
+      return;
+    }
+    case 'restoreGift': {
+      const g = req.gift;
+      if (!g || typeof g !== 'object') throw new DomainError('INVALID', 'Nothing to restore');
+      if (typeof g.id !== 'string' || !ID_RE.test(g.id)) throw new DomainError('INVALID', 'Bad id');
+      if (s.gifts.some((x) => x.id === g.id)) throw new DomainError('CONFLICT', 'This gift was already restored.');
+      validateGiftFields({ name: g.name, notes: g.notes ?? '', state: g.state });
+      const target = giftTarget(g);
+      validateTarget(target, s.people);
+      store.insertGift({
+        id: g.id,
+        name: g.name.trim(),
+        notes: g.notes ?? '',
+        state: clampState(g.state, target),
+        ...targetFields(target),
+        createdAt: typeof g.createdAt === 'string' && g.createdAt !== '' ? g.createdAt : now,
+        updatedAt: now,
+        version: (Number.isInteger(g.version) && g.version > 0 ? g.version : 0) + 1,
+      });
       return;
     }
     case 'deleteGift': {

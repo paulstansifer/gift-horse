@@ -176,8 +176,12 @@ export function sharedBucket(s: Snapshot): Gift[] {
   return sortGifts(s.gifts.filter((g) => g.location === 'sharedBucket'));
 }
 
+export function compareGifts(a: Gift, b: Gift): number {
+  return a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id);
+}
+
 export function sortGifts(gs: Gift[]): Gift[] {
-  return [...gs].sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id));
+  return [...gs].sort(compareGifts);
 }
 
 export function sortPeople(ps: Person[]): Person[] {
@@ -288,4 +292,25 @@ export function duplicatesOf(s: Snapshot, g: Gift): DuplicateInfo[] {
     .filter((o) => o.id !== g.id && normalizeTitle(o.name) === key)
     .map((o) => ({ gift: o, label: locationLabel(s, o), sameRecipient: g.personId !== '' && o.personId === g.personId }))
     .sort((a, b) => Number(b.sameRecipient) - Number(a.sameRecipient) || a.label.localeCompare(b.label));
+}
+
+// ---------- locations ----------
+
+/** The Target a gift currently sits at. */
+export function giftTarget(g: Pick<Gift, 'location' | 'personId' | 'event' | 'year'>): Target {
+  if (g.location === 'sharedBucket') return { location: 'sharedBucket' };
+  if (g.location === 'personBucket') return { location: 'personBucket', personId: g.personId };
+  return { location: 'event', personId: g.personId, event: g.event as EventKind, year: g.year as number };
+}
+
+/** Stable identifier of a list (event section or bucket). */
+export function targetKey(t: Target): string {
+  switch (t.location) {
+    case 'event':
+      return `event|${t.personId}|${t.event}|${t.year}`;
+    case 'personBucket':
+      return `personBucket|${t.personId}`;
+    default:
+      return 'sharedBucket';
+  }
 }
