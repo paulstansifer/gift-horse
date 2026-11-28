@@ -119,7 +119,7 @@ function mutate(req: Exclude<Request, { op: 'getAll' }>, store: Store, deps: Dep
       validateTarget(req.target, s.people);
       const list = listGifts(s, req.target).filter((x) => x.id !== g.id);
       const { position, renumbered } = insertPosition(list, req.before, now);
-      // Respacing neighbours only changes their sort key, so it doesn't bump their version.
+      // Respacing neighbors only changes their sort key, so it doesn't bump their version.
       for (const r of renumbered) store.updateGift(r);
       store.updateGift({ ...applyMove(g, req.target), position, version: g.version + 1, updatedAt: now });
       return;

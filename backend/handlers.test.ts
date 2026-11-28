@@ -131,7 +131,7 @@ describe('handlers', () => {
       expect(order(ok(call({ op: 'getAll' })))).toEqual(['gift-scarf', 'gift-socks', 'gift-books']);
     });
 
-    it('reorders within a list without bumping neighbours', () => {
+    it('reorders within a list without bumping neighbors', () => {
       const s = ok(call({ op: 'moveGift', id: 'gift-books', expectedVersion: 1, target: xmas, before: 'gift-socks' }));
       expect(order(s)).toEqual(['gift-scarf', 'gift-books', 'gift-socks']);
       expect(s.gifts.find((g) => g.id === 'gift-socks')?.version).toBe(1);

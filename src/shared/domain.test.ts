@@ -208,7 +208,7 @@ describe('gift order', () => {
     expect(endPosition([at('a', 10)], '1970-01-01T00:00:01Z')).toBe(1000);
   });
 
-  it('inserts between neighbours or before the first', () => {
+  it('inserts between neighbors or before the first', () => {
     const list = [at('a', 10), at('b', 20)];
     expect(insertPosition(list, 'b', '1970-01-01T00:00:00Z')).toEqual({ position: 15, renumbered: [] });
     expect(insertPosition(list, 'a', '1970-01-01T00:00:00Z').position).toBeLessThan(10);
@@ -216,7 +216,7 @@ describe('gift order', () => {
     expect(insertPosition(list, 'missing', '1970-01-01T00:00:00Z').position).toBe(21);
   });
 
-  it('renumbers when neighbours tie', () => {
+  it('renumbers when neighbors tie', () => {
     const list = [at('a'), at('b'), at('c')]; // same createdAt, no positions
     const { position, renumbered } = insertPosition(list, 'b', '2026-02-01T00:00:00Z');
     const merged = sortGifts([...list.map((g) => renumbered.find((r) => r.id === g.id) ?? g), at('new', position)]);

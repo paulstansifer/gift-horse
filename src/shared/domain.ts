@@ -204,7 +204,7 @@ const RENUMBER_STEP = 1000;
 
 /**
  * Position for inserting into `list` (sorted, not containing the moving gift) just before gift `before`
- * (or at the end when null / not found). If there's no room between the neighbours (equal or adjacent
+ * (or at the end when null / not found). If there's no room between the neighbors (equal or adjacent
  * floats), the list is renumbered: `renumbered` holds the gifts whose positions changed.
  */
 export function insertPosition(
