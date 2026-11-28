@@ -18,8 +18,8 @@
   const eventTarget = (event: EventKind, year: number): Target => ({ location: 'event', personId: id, event, year });
 
   const toBuckets = (): GiftAction[] => [
-    { label: '→ Future', title: "Move to this person's future bucket", run: (g) => app.moveGift(g.id, g.version, { location: 'personBucket', personId: id }) },
-    { label: '→ Shared', title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
+    { label: '→ Future', hover: true, title: "Move to this person's future bucket", run: (g) => app.moveGift(g.id, g.version, { location: 'personBucket', personId: id }) },
+    { label: '→ Shared', hover: true, title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
   ];
 
   /** "← Christmas 2026" / "← Christmas 2026 (copy)" for each active event. */
@@ -28,18 +28,17 @@
       const dest = eventTarget(t.event, t.year);
       const name = `${eventName(t.event)} ${t.year}`;
       return [
-        { label: `← ${name}`, primary: true, title: `Move into ${name}`, run: (g: Gift) => app.moveGift(g.id, g.version, dest) },
+        { label: `← ${name}`, title: `Move into ${name}`, run: (g: Gift) => app.moveGift(g.id, g.version, dest) },
         { label: `← ${name} (copy)`, title: `Copy into ${name}; the original stays here`, run: (g: Gift) => app.copyGift(g.id, dest) },
       ];
     });
 
   const futureActions = (): GiftAction[] => [
     ...pullActions(),
-    { label: '→ Shared', title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
+    { label: '→ Shared', hover: true, title: 'Move to the shared ideas bucket', run: (g) => app.moveGift(g.id, g.version, { location: 'sharedBucket' }) },
   ];
   const sharedActions = (): GiftAction[] => [
     ...pullActions(),
-    { label: '→ Future', title: "Move to this person's future bucket", run: (g) => app.moveGift(g.id, g.version, { location: 'personBucket', personId: id }) },
   ];
 </script>
 
@@ -58,7 +57,7 @@
     <div class="buckets">
       <div class="card">
         <GiftList
-          title={`🔮 ${person.name}'s future ideas`}
+          title={`${person.name}'s future ideas`}
           gifts={future}
           target={{ location: 'personBucket', personId: person.id }}
           actions={futureActions}
@@ -67,7 +66,7 @@
       </div>
       <div class="card">
         <GiftList
-          title="🧺 Shared ideas"
+          title="Shared ideas"
           gifts={shared}
           target={{ location: 'sharedBucket' }}
           actions={sharedActions}
@@ -82,7 +81,7 @@
         {#each y.events as ev (ev.event)}
           <div class="card">
             <GiftList
-              title={ev.event === 'christmas' ? '🎄 Christmas' : `🎂 Birthday · ${formatBirthday(person, y.year)}`}
+              title={ev.event === 'christmas' ? 'Christmas' : `🎂 Birthday · ${formatBirthday(person, y.year)}`}
               gifts={ev.gifts}
               target={eventTarget(ev.event, y.year)}
               actions={toBuckets}

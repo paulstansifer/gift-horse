@@ -5,7 +5,7 @@
 </script>
 
 <header class="page-head">
-  <h1>🧺 Shared ideas</h1>
+  <h1>Shared ideas</h1>
 </header>
 <div class="card">
   <GiftList
