@@ -74,6 +74,29 @@ conflicts.
 Writes are applied optimistically on the client using the same handler code as the server, then sent one at a time.
 The server's response (a full fresh copy of the data) replaces the local state.
 
+## Importing legacy spreadsheet data (one-off)
+
+`scripts/import-gifts.mjs` converts the old gift CSV (one row per person, one column per event) into API requests.
+
+```bash
+node scripts/import-gifts.mjs /tmp/gift-data.csv            # writes import-out/requests.json and import-out/review.md
+npx vitest run backend/import.test.ts                       # optional dry run through the real handlers
+GIFT_HORSE_URL=<web app /exec URL> GIFT_HORSE_PASSPHRASE=<passphrase> \
+  node scripts/import-gifts.mjs /tmp/gift-data.csv import-out --post
+```
+
+- Spot-check `import-out/review.md`, which shows each source cell next to the items it was split into. `import-out/`
+  is gitignored because it contains personal data.
+- Rules: `[bracketed]` → purchased, trailing `?` → idea, everything else → good idea (never approved). Items split on
+  commas, semicolons, `?`, `. `, `! `, ` / ` and after each bracket group; commas inside parentheses don't split.
+  A parenthetical right after a bracketed item becomes that item's notes. A few cells are hand-fixed in `OVERRIDES`.
+- The script exits non-zero if any characters are lost or invented while splitting.
+- Assumptions: each `Birthday` column uses the year of the Christmas column to its left; everyone gets a placeholder
+  birthday of Jan 1 (fix in the app); couples are one person; the "gifts looking for recipient" row goes in the shared
+  bucket; "Time immemorial" and unlabeled columns go in the person's future bucket with an origin note; purchased
+  items in buckets become good ideas (buckets can't hold purchased).
+- Ids are fixed (`import-gift-0001`, …), so re-posting fails with a conflict rather than duplicating data.
+
 ## Security note
 
 Anyone with **both** the Web app URL and the passphrase can read and edit the data. Neither is stored in this repo.
