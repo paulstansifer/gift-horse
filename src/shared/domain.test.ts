@@ -7,6 +7,8 @@ import {
   formatBirthday,
   makeCopy,
   activeYear,
+  duplicatesOf,
+  normalizeTitle,
   nextBirthdayYear,
   personPlan,
   validateTarget,
@@ -138,5 +140,42 @@ describe('personPlan', () => {
       { event: 'christmas', year: 2026 },
       { event: 'birthday', year: 2027 },
     ]);
+  });
+});
+
+describe('normalizeTitle', () => {
+  it('ignores case and punctuation', () => {
+    expect(normalizeTitle('Lego Castle!')).toBe(normalizeTitle('  lego   castle '));
+    expect(normalizeTitle("Mom's gift")).toBe(normalizeTitle('Moms Gift'));
+    expect(normalizeTitle('Board-game: Wingspan')).toBe(normalizeTitle('board game wingspan'));
+    expect(normalizeTitle('Socks')).not.toBe(normalizeTitle('Sock'));
+  });
+  it('keeps all-punctuation titles distinct from empty', () => {
+    expect(normalizeTitle('???')).toBe('???');
+  });
+});
+
+describe('duplicatesOf', () => {
+  const pat = person(1, 8, { id: 'p1', name: 'Pat' });
+  const sam = person(6, 1, { id: 'p2', name: 'Sam' });
+  const shared = gift({ id: 's', name: 'lego castle', location: 'sharedBucket', personId: '', event: '', year: null, state: 'good' });
+  const patXmas = gift({ id: 'x', name: 'Lego Castle!', personId: 'p1' });
+  const patFuture = gift({ id: 'f', name: 'LEGO castle', location: 'personBucket', event: '', year: null, personId: 'p1', state: 'idea' });
+  const samXmas = gift({ id: 'y', name: 'Lego castle', personId: 'p2', year: 2025 });
+  const other = gift({ id: 'z', name: 'Socks', personId: 'p1' });
+  const snap = { people: [pat, sam], gifts: [shared, patXmas, patFuture, samXmas, other] };
+
+  it('excludes itself and unrelated gifts', () => {
+    expect(duplicatesOf(snap, other)).toEqual([]);
+    expect(duplicatesOf(snap, patXmas).map((d) => d.gift.id).sort()).toEqual(['f', 's', 'y']);
+  });
+  it('flags same recipient and sorts those first', () => {
+    const d = duplicatesOf(snap, patXmas);
+    expect(d[0]).toMatchObject({ sameRecipient: true, label: 'Pat · Future ideas' });
+    expect(d.slice(1).every((x) => !x.sameRecipient)).toBe(true);
+    expect(d.map((x) => x.label)).toEqual(['Pat · Future ideas', 'Sam · Christmas 2025', 'Shared ideas']);
+  });
+  it('shared-bucket gifts never count as same recipient', () => {
+    expect(duplicatesOf(snap, shared).every((d) => !d.sameRecipient)).toBe(true);
   });
 });

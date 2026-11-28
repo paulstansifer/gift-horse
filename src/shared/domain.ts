@@ -254,3 +254,38 @@ export function personPlan(s: Snapshot, p: Person, now: Date = new Date()): { ye
   const targets = [christmasTarget, ...(birthdayTarget ? [birthdayTarget] : [])].sort((a, b) => when(a) - when(b));
   return { years: sections, targets };
 }
+
+// ---------- duplicates ----------
+
+/** Title key: case-insensitive; apostrophes dropped, other punctuation treated as a space. */
+export function normalizeTitle(name: string): string {
+  const key = name
+    .toLowerCase()
+    .replace(/['’`]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim();
+  return key !== '' ? key : name.trim().toLowerCase(); // all-punctuation titles still compare to themselves
+}
+
+export function locationLabel(s: Snapshot, g: Gift): string {
+  if (g.location === 'sharedBucket') return 'Shared ideas';
+  const who = s.people.find((p) => p.id === g.personId)?.name ?? 'Unknown';
+  if (g.location === 'personBucket') return `${who} · Future ideas`;
+  return `${who} · ${g.event === 'christmas' ? 'Christmas' : 'Birthday'} ${g.year}`;
+}
+
+export interface DuplicateInfo {
+  gift: Gift;
+  label: string;
+  /** The other copy belongs to the same recipient as this gift. */
+  sameRecipient: boolean;
+}
+
+/** Other gifts with the same (normalized) title, same-recipient ones first. */
+export function duplicatesOf(s: Snapshot, g: Gift): DuplicateInfo[] {
+  const key = normalizeTitle(g.name);
+  return s.gifts
+    .filter((o) => o.id !== g.id && normalizeTitle(o.name) === key)
+    .map((o) => ({ gift: o, label: locationLabel(s, o), sameRecipient: g.personId !== '' && o.personId === g.personId }))
+    .sort((a, b) => Number(b.sameRecipient) - Number(a.sameRecipient) || a.label.localeCompare(b.label));
+}

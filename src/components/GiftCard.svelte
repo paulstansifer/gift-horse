@@ -1,8 +1,9 @@
 <script lang="ts">
   import type { Gift } from '../shared/types';
-  import { allowedStates, STATE_ICON, STATE_LABEL } from '../shared/domain';
+  import { allowedStates, duplicatesOf, STATE_ICON, STATE_LABEL } from '../shared/domain';
   import { app } from '../store.svelte';
   import Linkify from './Linkify.svelte';
+  import DuplicateBadge from './DuplicateBadge.svelte';
   import type { GiftAction } from './types';
 
   let { gift, actions = [] }: { gift: Gift; actions?: GiftAction[] } = $props();
@@ -13,6 +14,7 @@
   let box: HTMLElement | undefined = $state();
 
   const states = $derived(allowedStates(gift));
+  const others = $derived(duplicatesOf(app.snapshot, gift));
 
   function focusWhen(node: HTMLElement, active: boolean) {
     if (active) node.focus();
@@ -96,6 +98,7 @@
       />
     {:else}
       <button class="name" title="Click to edit" onclick={() => start('name')}>{gift.name}</button>
+      {#if others.length > 0}<DuplicateBadge items={others} />{/if}
     {/if}
   </div>
 
@@ -143,6 +146,7 @@
     gap: 0.35rem;
   }
   .top {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 0.5rem;
