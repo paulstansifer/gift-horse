@@ -30,18 +30,18 @@
 
 {#each rows as r (r.p.id)}
   <section class="card">
-    <a class="row-link" href={href.plan(r.p.id, 'christmas', year)}>
+    <a class="row-link" href={href.person(r.p.id)}>
       <div class="row-head">
         <span class="who">{r.p.name}</span>
-        <span class="go">Plan ›</span>
+        <span class="go">Open ›</span>
       </div>
       <MiniGiftList gifts={r.xmas} />
     </a>
     {#if r.bdayYear !== null}
-      <a class="row-link sub" href={href.plan(r.p.id, 'birthday', r.bdayYear)}>
+      <a class="row-link sub" href={href.person(r.p.id)}>
         <div class="row-head">
           <span class="who small">🎂 Birthday · {formatBirthday(r.p, r.bdayYear)}</span>
-          <span class="go">Plan ›</span>
+          <span class="go">Open ›</span>
         </div>
         <MiniGiftList gifts={r.bday} />
       </a>

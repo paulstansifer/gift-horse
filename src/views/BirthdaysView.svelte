@@ -34,13 +34,13 @@
 
 {#each rows as r (r.p.id)}
   <section class="card" class:past={r.key < todayKey} class:next={r.key === nextKey}>
-    <a class="row-link" href={href.plan(r.p.id, 'birthday', year)}>
+    <a class="row-link" href={href.person(r.p.id)}>
       <div class="row-head">
         <span class="who">
           {r.p.name}
           <span class="muted small">· {formatBirthday(r.p)}{r.p.nearChristmas ? ' 🎄' : ''}</span>
         </span>
-        <span class="go">Plan ›</span>
+        <span class="go">Open ›</span>
       </div>
       <MiniGiftList gifts={r.gifts} />
     </a>

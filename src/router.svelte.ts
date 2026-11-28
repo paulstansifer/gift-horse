@@ -1,11 +1,9 @@
 import { defaultChristmasYear } from './shared/domain';
-import type { EventKind } from './shared/types';
 
 export type Route =
   | { name: 'christmas'; year: number }
   | { name: 'birthdays'; year: number }
   | { name: 'person'; id: string }
-  | { name: 'plan'; personId: string; event: EventKind; year: number }
   | { name: 'ideas' }
   | { name: 'people' }
   | { name: 'settings' };
@@ -24,10 +22,8 @@ export function parse(hash: string): Route {
     case 'person':
       if (parts[1]) return { name: 'person', id: parts[1] };
       break;
-    case 'plan':
-      if (parts[1] && (parts[2] === 'christmas' || parts[2] === 'birthday')) {
-        return { name: 'plan', personId: parts[1], event: parts[2], year: int(parts[3], y) };
-      }
+    case 'plan': // legacy links
+      if (parts[1]) return { name: 'person', id: parts[1] };
       break;
     case 'ideas':
       return { name: 'ideas' };
@@ -45,7 +41,6 @@ export const href = {
   christmas: (year: number) => `#/christmas/${year}`,
   birthdays: (year: number) => `#/birthdays/${year}`,
   person: (id: string) => `#/person/${encodeURIComponent(id)}`,
-  plan: (personId: string, event: EventKind, year: number) => `#/plan/${encodeURIComponent(personId)}/${event}/${year}`,
   ideas: () => '#/ideas',
   people: () => '#/people',
   settings: () => '#/settings',

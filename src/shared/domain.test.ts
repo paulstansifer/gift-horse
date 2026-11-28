@@ -6,7 +6,9 @@ import {
   DomainError,
   formatBirthday,
   makeCopy,
-  personTimeline,
+  activeYear,
+  nextBirthdayYear,
+  personPlan,
   validateTarget,
 } from './domain';
 import type { Gift, Person } from './types';
@@ -95,18 +97,46 @@ describe('validateTarget', () => {
   });
 });
 
-describe('personTimeline', () => {
-  it('groups newest first', () => {
-    const s = {
-      people: [person(1, 8)],
-      gifts: [
-        gift({ id: 'a', year: 2025 }),
-        gift({ id: 'b', year: 2026, event: 'birthday' }),
-        gift({ id: 'c', year: 2026 }),
-        gift({ id: 'd', location: 'personBucket', event: '', year: null }),
-      ],
-    };
-    const t = personTimeline(s, 'p1');
-    expect(t.map((x) => `${x.year}${x.event}`)).toEqual(['2026christmas', '2026birthday', '2025christmas']);
+describe('activeYear / nextBirthdayYear', () => {
+  it('switches the active year on Dec 25', () => {
+    expect(activeYear(new Date(2026, 11, 24))).toBe(2026);
+    expect(activeYear(new Date(2026, 11, 25))).toBe(2027);
+    expect(activeYear(new Date(2026, 0, 1))).toBe(2026);
+  });
+  it('finds the next birthday year (today counts)', () => {
+    const now = new Date(2026, 10, 28);
+    expect(nextBirthdayYear(person(1, 8), now)).toBe(2027);
+    expect(nextBirthdayYear(person(12, 19), now)).toBe(2026);
+    expect(nextBirthdayYear(person(11, 28), now)).toBe(2026);
+    expect(nextBirthdayYear(person(11, 27), now)).toBe(2027);
+  });
+});
+
+describe('personPlan', () => {
+  const bobby = person(6, 14, { nearChristmas: false });
+  const s = { people: [bobby], gifts: [gift({ id: 'a', year: 2026 }), gift({ id: 'b', year: 2025 })] };
+  const shape = (y: { year: number; events: { event: string }[] }[]) => y.map((x) => `${x.year}:${x.events.map((e) => e.event).join('+')}`);
+
+  it('before Dec 25 shows only the current and past years', () => {
+    const r = personPlan(s, bobby, new Date(2026, 10, 28));
+    expect(shape(r.years)).toEqual(['2026:christmas', '2025:christmas']);
+    expect(r.targets).toEqual([{ event: 'christmas', year: 2026 }]);
+  });
+  it('from Dec 25 adds the next year with Christmas and Birthday', () => {
+    const r = personPlan(s, bobby, new Date(2026, 11, 26));
+    expect(shape(r.years)).toEqual(['2027:christmas+birthday', '2026:christmas', '2025:christmas']);
+    expect(r.targets).toEqual([
+      { event: 'birthday', year: 2027 },
+      { event: 'christmas', year: 2027 },
+    ]);
+  });
+  it('near-Christmas January birthday shows its year early', () => {
+    const alice = person(1, 8);
+    const r = personPlan({ people: [alice], gifts: [] }, alice, new Date(2026, 10, 28));
+    expect(shape(r.years)).toEqual(['2027:birthday', '2026:christmas']);
+    expect(r.targets).toEqual([
+      { event: 'christmas', year: 2026 },
+      { event: 'birthday', year: 2027 },
+    ]);
   });
 });

@@ -7,7 +7,6 @@
   import ChristmasView from './views/ChristmasView.svelte';
   import BirthdaysView from './views/BirthdaysView.svelte';
   import PersonView from './views/PersonView.svelte';
-  import PlanView from './views/PlanView.svelte';
   import IdeasView from './views/IdeasView.svelte';
   import PeopleView from './views/PeopleView.svelte';
   import SettingsView from './views/SettingsView.svelte';
@@ -31,7 +30,7 @@
   });
 
   const tab = $derived(
-    route.name === 'plan' ? (route.event === 'christmas' ? 'christmas' : 'birthdays') : route.name === 'person' ? 'people' : route.name,
+    route.name === 'person' ? 'people' : route.name,
   );
 </script>
 
@@ -55,10 +54,6 @@
     <BirthdaysView year={route.year} />
   {:else if route.name === 'person'}
     {#key route.id}<PersonView id={route.id} />{/key}
-  {:else if route.name === 'plan'}
-    {#key `${route.personId}/${route.event}/${route.year}`}
-      <PlanView personId={route.personId} event={route.event} year={route.year} />
-    {/key}
   {:else if route.name === 'ideas'}
     <IdeasView />
   {:else if route.name === 'people'}

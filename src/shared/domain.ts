@@ -190,27 +190,67 @@ export function stateCounts(gs: Gift[]): Record<GiftState, number> {
   return c;
 }
 
-export interface TimelineGroup {
-  year: number;
+/** Year whose section is current: a year's section starts on Dec 25 of the previous year. */
+export function activeYear(now: Date = new Date()): number {
+  const y = now.getFullYear();
+  return now.getMonth() === 11 && now.getDate() >= 25 ? y + 1 : y;
+}
+
+/** Year of the person's next birthday (today counts). */
+export function nextBirthdayYear(p: Pick<Person, 'birthMonth' | 'birthDay'>, now: Date = new Date()): number {
+  const y = now.getFullYear();
+  const { month, day } = birthdayIn(p, y);
+  const m = now.getMonth() + 1;
+  const passed = month < m || (month === m && day < now.getDate());
+  return passed ? y + 1 : y;
+}
+
+export interface EventSection {
   event: EventKind;
   gifts: Gift[];
 }
+export interface YearSection {
+  year: number;
+  events: EventSection[];
+}
+export interface PlanTarget {
+  event: EventKind;
+  year: number;
+}
 
-/** A person's event gifts grouped by (year, event), newest first; Christmas after birthday within a year. */
-export function personTimeline(s: Snapshot, personId: string): TimelineGroup[] {
-  const map = new Map<string, TimelineGroup>();
-  for (const g of s.gifts) {
-    if (g.location !== 'event' || g.personId !== personId || g.year === null || g.event === '') continue;
-    const key = `${g.year}:${g.event}`;
-    let grp = map.get(key);
-    if (!grp) {
-      grp = { year: g.year, event: g.event, gifts: [] };
-      map.set(key, grp);
-    }
-    grp.gifts.push(g);
-  }
-  const order = { christmas: 1, birthday: 0 };
-  return [...map.values()]
-    .map((grp) => ({ ...grp, gifts: sortGifts(grp.gifts) }))
-    .sort((a, b) => b.year - a.year || order[b.event] - order[a.event]);
+/**
+ * Layout of a person's page: year sections (newest first) and the "active" events that bucket ideas
+ * can be moved/copied into (soonest first).
+ *
+ * A year is shown if it has gifts, is the active year, or (for near-Christmas people) holds their next
+ * birthday. Within a year, an event is shown if it has gifts or is an active target.
+ */
+export function personPlan(s: Snapshot, p: Person, now: Date = new Date()): { years: YearSection[]; targets: PlanTarget[] } {
+  const A = activeYear(now);
+  const N = nextBirthdayYear(p, now);
+  const mine = s.gifts.filter((g) => g.location === 'event' && g.personId === p.id && g.year !== null && g.event !== '');
+
+  const years = new Set<number>(mine.map((g) => g.year as number));
+  years.add(A);
+  if (p.nearChristmas) years.add(N);
+
+  const christmasTarget: PlanTarget = { event: 'christmas', year: A };
+  const birthdayTarget: PlanTarget | null = years.has(N) ? { event: 'birthday', year: N } : null;
+
+  const sections: YearSection[] = [...years]
+    .sort((a, b) => b - a)
+    .map((year) => {
+      const events: EventSection[] = [];
+      for (const event of ['christmas', 'birthday'] as const) {
+        const gifts = sortGifts(mine.filter((g) => g.year === year && g.event === event));
+        const isTarget = (event === 'christmas' ? christmasTarget : birthdayTarget)?.year === year;
+        if (gifts.length > 0 || isTarget) events.push({ event, gifts });
+      }
+      return { year, events };
+    })
+    .filter((y) => y.events.length > 0);
+
+  const when = (t: PlanTarget) => (t.event === 'christmas' ? Date.UTC(t.year, 11, 25) : birthdayUtc(p, t.year));
+  const targets = [christmasTarget, ...(birthdayTarget ? [birthdayTarget] : [])].sort((a, b) => when(a) - when(b));
+  return { years: sections, targets };
 }
