@@ -33,7 +33,7 @@
     testing = true;
     status = 'Testing…';
     try {
-      const r = await makeApi({ url, passphrase }).call({ op: 'getAll' });
+      const r = await makeApi({ url, passphrase, mock: false }).call({ op: 'getAll' });
       status = r.ok
         ? `✅ Connected: ${r.snapshot.people.length} people, ${r.snapshot.gifts.length} gifts.`
         : `❌ ${r.message}`;
@@ -46,8 +46,12 @@
 
   function save(e: Event) {
     e.preventDefault();
-    app.saveSettings({ url: url.trim(), passphrase });
+    app.saveSettings({ url: url.trim(), passphrase, mock: false });
     location.hash = '#/';
+  }
+
+  function toggleMock(e: Event) {
+    app.setMock((e.currentTarget as HTMLInputElement).checked);
   }
 </script>
 
@@ -56,7 +60,40 @@
 </header>
 
 {#if IS_MOCK}
-  <p class="card">Running in <strong>mock mode</strong>: data is stored in this browser only. No settings needed.</p>
+  <div class="card mock-card">
+    <p>Running in <strong>mock mode</strong>: data is stored in this browser only. No settings needed.</p>
+    <div class="row">
+      <button type="button" class="btn small" onclick={() => app.resetMock()}>Reset sample data</button>
+    </div>
+  </div>
+{:else}
+  <div class="card mock-card">
+    <div class="row-head">
+      <label class="switch-row" for="mock-toggle">
+        <span>
+          <strong>Mock mode</strong>
+          <span class="muted small block">
+            Try Gift Horse with local sample data before setting up a Google Sheet. Changes stay in this browser and
+            are never synced to a real sheet.
+          </span>
+        </span>
+        <input
+          id="mock-toggle"
+          class="switch"
+          type="checkbox"
+          role="switch"
+          checked={app.settings.mock}
+          onchange={toggleMock}
+        />
+      </label>
+    </div>
+    {#if app.settings.mock}
+      <div class="row">
+        <a class="btn small" href="#/">Open demo →</a>
+        <button type="button" class="btn small" onclick={() => app.resetMock()}>Reset sample data</button>
+      </div>
+    {/if}
+  </div>
 {/if}
 
 <form class="card settings" onsubmit={save}>
@@ -153,6 +190,58 @@
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
+  }
+  .mock-card {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+  .switch-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.8rem;
+    width: 100%;
+    cursor: pointer;
+    font-size: 0.95rem;
+  }
+  .block {
+    display: block;
+    margin-top: 0.15rem;
+  }
+  .switch {
+    appearance: none;
+    -webkit-appearance: none;
+    flex: none;
+    width: 2.6rem;
+    height: 1.5rem;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    position: relative;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .switch::before {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: calc(1.5rem - 6px);
+    height: calc(1.5rem - 6px);
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.15s, background 0.15s;
+  }
+  .switch:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+  .switch:checked::before {
+    transform: translateX(1.1rem);
+    background: white;
   }
   label {
     display: flex;

@@ -33,6 +33,10 @@ export class HttpApi implements Api {
 
 const MOCK_KEY = 'gift-horse-mock-db';
 
+export function clearMockDb() {
+  localStorage.removeItem(MOCK_KEY);
+}
+
 function seed(): Snapshot {
   const t = '2026-01-01T00:00:00.000Z';
   const g = (id: string, name: string, extra: object) => ({

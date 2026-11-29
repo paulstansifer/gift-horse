@@ -1,6 +1,6 @@
 import { handle } from '../backend/handlers';
 import { MemoryStore } from '../backend/store';
-import { HttpApi, IS_MOCK, MockApi, type Api } from './api';
+import { clearMockDb, HttpApi, IS_MOCK, MockApi, type Api } from './api';
 import { giftPosition, giftTarget, targetKey } from './shared/domain';
 import type { Gift, GiftFields, PersonFields, Request, Snapshot, Target } from './shared/types';
 
@@ -19,19 +19,20 @@ export interface Tombstone {
 export interface Settings {
   url: string;
   passphrase: string;
+  mock: boolean;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    return { url: s.url ?? '', passphrase: s.passphrase ?? '' };
+    return { url: s.url ?? '', passphrase: s.passphrase ?? '', mock: Boolean(s.mock) };
   } catch {
-    return { url: '', passphrase: '' };
+    return { url: '', passphrase: '', mock: false };
   }
 }
 
 export function makeApi(s: Settings): Api {
-  return IS_MOCK ? new MockApi() : new HttpApi(s.url.trim(), s.passphrase);
+  return IS_MOCK || s.mock ? new MockApi() : new HttpApi(s.url.trim(), s.passphrase);
 }
 
 const newId = () => crypto.randomUUID();
@@ -52,16 +53,43 @@ class AppState {
   private generation = 0;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
+  get isMock(): boolean {
+    return IS_MOCK || this.settings.mock;
+  }
+
   get configured(): boolean {
-    return IS_MOCK || (this.settings.url.trim() !== '' && this.settings.passphrase !== '');
+    return this.isMock || (this.settings.url.trim() !== '' && this.settings.passphrase !== '');
   }
 
   saveSettings(s: Settings) {
     this.settings = s;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
+    this.generation++;
     this.api = makeApi(s);
+    this.snapshot = { people: [], gifts: [] };
+    this.tombstones = [];
+    this.pending = 0;
+    this.loading = false;
     this.loaded = false;
     void this.refresh();
+  }
+
+  setMock(mock: boolean) {
+    this.saveSettings({ ...this.settings, mock });
+    if (mock) this.showToast('Mock mode on — using local sample data.', 'info');
+  }
+
+  resetMock() {
+    if (!this.isMock) return;
+    clearMockDb();
+    this.generation++;
+    this.snapshot = { people: [], gifts: [] };
+    this.tombstones = [];
+    this.pending = 0;
+    this.loading = false;
+    this.loaded = false;
+    void this.refresh();
+    this.showToast('Mock data reset.', 'info');
   }
 
   /** Replace the snapshot; forget deleted-tombstones for gifts that exist again (failed delete, or restored). */
@@ -83,9 +111,10 @@ class AppState {
   async refresh() {
     if (!this.configured || this.pending > 0 || this.loading) return;
     this.loading = true;
+    const gen = this.generation;
     try {
       const r = await this.api.call({ op: 'getAll' });
-      if (this.pending > 0) return; // a write started meanwhile; its response will be fresher
+      if (gen !== this.generation || this.pending > 0) return; // settings changed or a write started meanwhile
       if (r.ok) {
         this.setSnapshot(r.snapshot);
         this.loaded = true;
@@ -93,9 +122,11 @@ class AppState {
         this.showToast(r.message);
       }
     } catch (e) {
-      this.showToast(`Couldn't load data: ${e instanceof Error ? e.message : e}`);
+      if (gen === this.generation) {
+        this.showToast(`Couldn't load data: ${e instanceof Error ? e.message : e}`);
+      }
     } finally {
-      this.loading = false;
+      if (gen === this.generation) this.loading = false;
     }
   }
 
@@ -112,8 +143,9 @@ class AppState {
     this.queue = this.queue.then(async () => {
       let failed = false;
       try {
-        if (gen !== this.generation) return; // an earlier write failed; drop this one
+        if (gen !== this.generation) return; // an earlier write failed or settings changed; drop this one
         const r = await this.api.call(req);
+        if (gen !== this.generation) return;
         if (r.ok) {
           if (this.pending === 1) this.setSnapshot(r.snapshot);
         } else {
@@ -123,12 +155,15 @@ class AppState {
           this.showToast(r.message, r.error === 'CONFLICT' ? 'info' : 'error');
         }
       } catch (e) {
+        if (gen !== this.generation) return;
         failed = true;
         this.generation++;
         this.showToast(`Save failed: ${e instanceof Error ? e.message : e}. Reloading.`);
       } finally {
-        this.pending--;
-        if (failed && this.pending === 0) void this.refresh();
+        if (gen === this.generation) {
+          this.pending--;
+          if (failed && this.pending === 0) void this.refresh();
+        }
       }
     });
     return true;
