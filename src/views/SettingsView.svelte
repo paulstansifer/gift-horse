@@ -1,28 +1,34 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
-  import { app } from '../store.svelte';
-  import { IS_MOCK } from '../api';
-  import { isFirebaseConfigured } from '../firebaseConfig';
-  import { formatSyncCode, inviteUrl, normalizeSyncCode } from '../syncCode';
-  import Icon from '../components/Icon.svelte';
+  import { untrack } from "svelte";
+  import { app } from "../store.svelte";
+  import { IS_MOCK } from "../api";
+  import { isFirebaseConfigured } from "../firebaseConfig";
+  import { formatSyncCode, inviteUrl, normalizeSyncCode } from "../syncCode";
+  import Icon from "../components/Icon.svelte";
 
   let { joinCode }: { joinCode?: string } = $props();
 
-  let codeInput = $state('');
-  let status = $state('');
+  let codeInput = $state("");
+  let status = $state("");
   let busy = $state(false);
-  let copyStatus = $state('');
-  let handledJoin = $state('');
+  let copyStatus = $state("");
+  let handledJoin = $state("");
 
   const firebaseReady = isFirebaseConfigured();
-  const repoUrl = 'https://github.com/paulstansifer/gift-horse';
+  const repoUrl = "https://github.com/paulstansifer/gift-horse";
 
   const currentNormalized = $derived(normalizeSyncCode(app.settings.syncCode));
-  const connected = $derived(!app.isMock && currentNormalized !== '' && app.configured);
-  const displayCode = $derived(connected ? formatSyncCode(app.settings.syncCode) : '');
+  const connected = $derived(
+    !app.isMock && currentNormalized !== "" && app.configured,
+  );
+  const displayCode = $derived(
+    connected ? formatSyncCode(app.settings.syncCode) : "",
+  );
 
   const pendingSwitch = $derived(
-    joinCode && connected && normalizeSyncCode(joinCode) !== currentNormalized ? formatSyncCode(joinCode) : null,
+    joinCode && connected && normalizeSyncCode(joinCode) !== currentNormalized
+      ? formatSyncCode(joinCode)
+      : null,
   );
 
   // Auto-join when opened via an invite link (#/join/<code>) and not already on a different list.
@@ -33,7 +39,7 @@
     if (untrack(() => handledJoin) === norm) return;
     if (connected && norm === currentNormalized) {
       handledJoin = norm;
-      replaceHash('#/');
+      replaceHash("#/");
       return;
     }
     if (connected && norm !== currentNormalized) return; // wait for confirmation button
@@ -43,18 +49,21 @@
   });
 
   function replaceHash(hash: string) {
-    history.replaceState(null, '', hash);
+    history.replaceState(null, "", hash);
     location.hash = hash;
   }
 
   async function doCreate() {
     busy = true;
-    status = 'Creating list…';
+    status = "Creating database…";
     try {
       const res = await app.createNewList();
       if (res.ok) {
-        status = '';
-        app.showToast('Created a new family list! Share the invite link with your partner.', 'info');
+        status = "";
+        app.showToast(
+          "Created a new database; you can use the share link to share (with yourself on other computers or your partner)",
+          "info",
+        );
       } else {
         status = `❌ ${res.message}`;
       }
@@ -65,17 +74,17 @@
 
   async function doJoin(raw: string) {
     busy = true;
-    status = 'Connecting…';
+    status = "Connecting…";
     try {
       const res = await app.joinList(raw);
       if (res.ok) {
-        status = '';
-        codeInput = '';
+        status = "";
+        codeInput = "";
         app.showToast(
           `Connected (${res.snapshot.people.length} people, ${res.snapshot.gifts.length} gifts).`,
-          'info',
+          "info",
         );
-        replaceHash('#/');
+        replaceHash("#/");
       } else {
         status = `❌ ${res.message}`;
       }
@@ -93,18 +102,22 @@
     try {
       await navigator.clipboard.writeText(text);
       copyStatus = `✅ ${label} copied!`;
-      setTimeout(() => (copyStatus = ''), 2500);
+      setTimeout(() => (copyStatus = ""), 2500);
     } catch {
-      copyStatus = '❌ Could not access clipboard';
+      copyStatus = "❌ Could not access clipboard";
     }
   }
 
   function disconnect() {
-    if (!confirm('Disconnect this device from the current gift list? (Your data stays saved in the cloud; save your sync code first if you want to reconnect.)')) {
+    if (
+      !confirm(
+        "Disconnect this device from the current gift database? (If you don't save the sync code, it will be lost!)",
+      )
+    ) {
       return;
     }
     app.disconnect();
-    status = '';
+    status = "";
   }
 
   function toggleMock(e: Event) {
@@ -119,15 +132,28 @@
 {#if pendingSwitch}
   <div class="card join-confirm">
     <p>
-      <strong>Switch gift list?</strong> You're currently connected to <code>{displayCode}</code>.
-      Switch to <code>{pendingSwitch}</code>?
+      <strong>Switch gift list?</strong> You're currently connected to
+      <code>{displayCode}</code>. Switch to <code>{pendingSwitch}</code>?
     </p>
-    <p class="muted small">Make sure you've saved your current sync code if you want to return to it later.</p>
+    <p class="muted small">
+      Make sure you've saved your current sync code if you want to return to it
+      later.
+    </p>
     <div class="row">
-      <button type="button" class="btn primary" disabled={busy} onclick={() => doJoin(pendingSwitch)}>
+      <button
+        type="button"
+        class="btn primary"
+        disabled={busy}
+        onclick={() => doJoin(pendingSwitch)}
+      >
         Switch list
       </button>
-      <button type="button" class="btn" disabled={busy} onclick={() => replaceHash('#/')}>Cancel</button>
+      <button
+        type="button"
+        class="btn"
+        disabled={busy}
+        onclick={() => replaceHash("#/")}>Cancel</button
+      >
     </div>
     {#if status}<p>{status}</p>{/if}
   </div>
@@ -135,9 +161,14 @@
 
 {#if IS_MOCK}
   <div class="card mock-card">
-    <p>Running in <strong>mock mode</strong>: data is stored in this browser only. No sync code needed.</p>
+    <p>
+      Running in <strong>mock mode</strong>: data is stored in this browser
+      only.
+    </p>
     <div class="row">
-      <button type="button" class="btn small" onclick={() => app.resetMock()}>Reset sample data</button>
+      <button type="button" class="btn small" onclick={() => app.resetMock()}
+        >Reset sample data</button
+      >
     </div>
   </div>
 {:else}
@@ -147,7 +178,8 @@
         <span>
           <strong>Mock mode</strong>
           <span class="muted small block">
-            Try Gift Horse with local sample data. Changes stay in this browser and are never synced.
+            Try Gift Horse with temporary sample data (edits will be lost when
+            turned off!)
           </span>
         </span>
         <input
@@ -162,8 +194,9 @@
     </div>
     {#if app.settings.mock}
       <div class="row">
-        <a class="btn small" href="#/">Open demo →</a>
-        <button type="button" class="btn small" onclick={() => app.resetMock()}>Reset sample data</button>
+        <button type="button" class="btn small" onclick={() => app.resetMock()}
+          >Reset sample data</button
+        >
       </div>
     {/if}
   </div>
@@ -174,51 +207,66 @@
     <div class="card settings">
       <p><strong>Firebase is not configured yet.</strong></p>
       <p class="muted small">
-        Fill in <code>src/firebaseConfig.json</code> with your Firebase Web App config (or set
-        <code>VITE_FIREBASE_*</code> environment variables) and publish <code>firestore.rules</code>.
-        You can still turn on <strong>Mock mode</strong> above to try the app locally.
+        See <a
+          href="https://github.com/paulstansifer/gift-horse/blob/main/README.md"
+          >the repo</a
+        > for setup instructions.
       </p>
     </div>
   {:else if connected}
     <div class="card settings">
       <h2>Connected family list</h2>
       <p class="muted small">
-        Changes sync automatically across devices. Share the invite link or sync code with your partner to connect
-        another phone or computer.
+        Changes sync automatically across devices. Share the invite link or sync
+        to connect another phone or computer (yours or someone you want to share
+        the database with).
       </p>
       <div class="code-box"><code>{displayCode}</code></div>
       <div class="row">
-        <button type="button" class="btn primary" onclick={() => copy(inviteUrl(displayCode), 'Invite link')}>
+        <button
+          type="button"
+          class="btn primary"
+          onclick={() => copy(inviteUrl(displayCode), "Invite link")}
+        >
           🔗 Copy invite link
         </button>
-        <button type="button" class="btn" onclick={() => copy(displayCode, 'Sync code')}>
+        <button
+          type="button"
+          class="btn"
+          onclick={() => copy(displayCode, "Sync code")}
+        >
           📋 Copy sync code
         </button>
-        <a class="btn" href="#/">Open list →</a>
       </div>
       {#if copyStatus}<p class="small muted">{copyStatus}</p>{/if}
       <div class="divider"></div>
       <div class="row">
-        <button type="button" class="btn small" onclick={disconnect}>Disconnect / switch list</button>
+        <button type="button" class="btn small" onclick={disconnect}
+          >Disconnect / switch list</button
+        >
       </div>
     </div>
   {:else}
     <div class="card settings">
-      <h2>Start a new family list</h2>
-      <p class="muted small">
-        Generates a private sync code and creates a new shared gift list. No account required.
-      </p>
+      <h2>Create a new database</h2>
+      <p class="muted small">Can be shared.</p>
       <div class="row">
-        <button type="button" class="btn primary" onclick={doCreate} disabled={busy}>
-          ✨ Create new family list
+        <button
+          type="button"
+          class="btn primary"
+          onclick={doCreate}
+          disabled={busy}
+        >
+          ✨ Create new database
         </button>
       </div>
     </div>
 
     <form class="card settings" onsubmit={submitJoin}>
-      <h2>Join an existing list</h2>
+      <h2>Join an existing database</h2>
       <p class="muted small">
-        Paste a sync code from another device (or just open the invite link on this device).
+        Paste a sync code from another device (or just open the invite link on
+        this device).
       </p>
       <label>
         Sync code
@@ -232,7 +280,11 @@
         />
       </label>
       <div class="row">
-        <button type="submit" class="btn primary" disabled={busy || !codeInput.trim()}>Connect</button>
+        <button
+          type="submit"
+          class="btn primary"
+          disabled={busy || !codeInput.trim()}>Connect</button
+        >
       </div>
       {#if status}<p>{status}</p>{/if}
     </form>
@@ -243,12 +295,14 @@
   <summary>About sync &amp; installing as an app</summary>
   <div class="setup-body">
     <p>
-      Anyone with your <strong>sync code</strong> or <strong>invite link</strong> can read and edit your gift list.
-      Save the sync code somewhere safe (like a password manager) in case you lose access to all your devices.
+      Anyone with your sync code or invite link can read and edit your gift
+      list. There's no email address to reset to, so if you lose the sync code,
+      you won't be able to get the database back.
     </p>
     <p>
-      To install as an app: on iOS use <strong>Share → Add to Home Screen</strong>; on Android/Chrome use the browser's
-      install prompt.
+      Gift Horse can be installed as an app! On iOS use <strong
+        >Share → Add to Home Screen</strong
+      >; on Android/Chrome use the browser's install prompt.
     </p>
     <p class="muted small">
       Source code and self-hosting instructions:
@@ -319,10 +373,12 @@
     background: var(--bg);
     position: relative;
     cursor: pointer;
-    transition: background 0.15s, border-color 0.15s;
+    transition:
+      background 0.15s,
+      border-color 0.15s;
   }
   .switch::before {
-    content: '';
+    content: "";
     position: absolute;
     top: 2px;
     left: 2px;
@@ -330,7 +386,9 @@
     height: calc(1.5rem - 6px);
     border-radius: 50%;
     background: var(--muted);
-    transition: transform 0.15s, background 0.15s;
+    transition:
+      transform 0.15s,
+      background 0.15s;
   }
   .switch:checked {
     background: var(--accent);
