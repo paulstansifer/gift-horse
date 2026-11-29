@@ -136,6 +136,46 @@ export function christmasBirthdayYear(p: Pick<Person, 'birthMonth' | 'birthDay'>
   return dist(y + 1) < dist(y) ? y + 1 : y;
 }
 
+/** Birthday year shown on the Birthdays page for `year` (near-Christmas birthdays use that Christmas's birthday year). */
+export function birthdayPageYear(p: Pick<Person, 'birthMonth' | 'birthDay' | 'nearChristmas'>, year: number): number {
+  return p.nearChristmas ? christmasBirthdayYear(p, year) : year;
+}
+
+export interface BirthdayRow {
+  person: Person;
+  year: number;
+  /** YYYYMMDD sort/comparison key for this birthday occurrence. */
+  key: number;
+  /** Formatted birthday; includes the year when it differs from the page year. */
+  dateLabel: string;
+}
+
+/**
+ * Active (non-archived) people for the Birthdays page of `year`:
+ * regular birthdays first, near-Christmas birthdays grouped at the end,
+ * each group sorted chronologically (then by name).
+ */
+export function birthdayRows(people: Person[], year: number): BirthdayRow[] {
+  return people
+    .filter((p) => !p.archived)
+    .map((person) => {
+      const bdayYear = birthdayPageYear(person, year);
+      const { month, day } = birthdayIn(person, bdayYear);
+      return {
+        person,
+        year: bdayYear,
+        key: bdayYear * 10000 + month * 100 + day,
+        dateLabel: formatBirthday(person, bdayYear !== year ? bdayYear : undefined),
+      };
+    })
+    .sort(
+      (a, b) =>
+        Number(a.person.nearChristmas) - Number(b.person.nearChristmas) ||
+        a.key - b.key ||
+        a.person.name.localeCompare(b.person.name),
+    );
+}
+
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 export const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',

@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyMove,
+  birthdayPageYear,
+  birthdayRows,
   christmasBirthdayYear,
   clampState,
   DomainError,
@@ -64,6 +66,36 @@ describe('christmasBirthdayYear', () => {
     expect(christmasBirthdayYear(person(2, 29), 2026)).toBe(2027);
     expect(formatBirthday(person(2, 29), 2027)).toBe('Feb 28, 2027');
     expect(formatBirthday(person(2, 29), 2028)).toBe('Feb 29, 2028');
+  });
+});
+
+describe('birthdayPageYear / birthdayRows', () => {
+  it('uses page year for regular people and christmasBirthdayYear for near-Christmas people', () => {
+    expect(birthdayPageYear(person(1, 8, { nearChristmas: false }), 2026)).toBe(2026);
+    expect(birthdayPageYear(person(1, 8, { nearChristmas: true }), 2026)).toBe(2027);
+    expect(birthdayPageYear(person(12, 19, { nearChristmas: true }), 2026)).toBe(2026);
+  });
+
+  it('groups near-Christmas birthdays at the end, sorted chronologically, with year shown when different', () => {
+    const alice = person(1, 8, { id: 'a', name: 'Alice', nearChristmas: true });
+    const bobby = person(6, 14, { id: 'b', name: 'Bobby', nearChristmas: false });
+    const clara = person(12, 28, { id: 'c', name: 'Clara', nearChristmas: false });
+    const grandma = person(12, 19, { id: 'g', name: 'Grandma', nearChristmas: true });
+    const archived = person(3, 1, { id: 'x', name: 'Old', nearChristmas: false, archived: true });
+
+    const rows = birthdayRows([alice, clara, archived, grandma, bobby], 2026);
+    expect(rows.map((r) => ({ name: r.person.name, year: r.year, key: r.key, dateLabel: r.dateLabel }))).toEqual([
+      { name: 'Bobby', year: 2026, key: 20260614, dateLabel: 'Jun 14' },
+      { name: 'Clara', year: 2026, key: 20261228, dateLabel: 'Dec 28' },
+      { name: 'Grandma', year: 2026, key: 20261219, dateLabel: 'Dec 19' },
+      { name: 'Alice', year: 2027, key: 20270108, dateLabel: 'Jan 8, 2027' },
+    ]);
+  });
+
+  it('formats Feb 29 near-Christmas birthday with adjusted day when shown in next year', () => {
+    const leaper = person(2, 29, { id: 'l', name: 'Leaper', nearChristmas: true });
+    expect(birthdayRows([leaper], 2026)[0]).toMatchObject({ year: 2027, key: 20270228, dateLabel: 'Feb 28, 2027' });
+    expect(birthdayRows([leaper], 2027)[0]).toMatchObject({ year: 2028, key: 20280229, dateLabel: 'Feb 29, 2028' });
   });
 });
 

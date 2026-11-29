@@ -1,7 +1,7 @@
 <script lang="ts">
   import { app } from '../store.svelte';
   import { href } from '../router.svelte';
-  import { birthdayIn, eventGifts, formatBirthday, personBucket, sharedBucket } from '../shared/domain';
+  import { birthdayRows, eventGifts, personBucket, sharedBucket } from '../shared/domain';
   import YearNav from '../components/YearNav.svelte';
   import GiftList from '../components/GiftList.svelte';
   import StateSummary from '../components/StateSummary.svelte';
@@ -12,22 +12,45 @@
   const todayKey = today.getFullYear() * 10000 + (today.getMonth() + 1) * 100 + today.getDate();
 
   const rows = $derived(
-    app.snapshot.people
-      .filter((p) => !p.archived)
-      .map((p) => {
-        const { month, day } = birthdayIn(p, year);
-        return {
-          p,
-          key: year * 10000 + month * 100 + day,
-          gifts: eventGifts(app.snapshot, p.id, 'birthday', year),
-          ideas: personBucket(app.snapshot, p.id),
-        };
-      })
-      .sort((a, b) => a.key - b.key || a.p.name.localeCompare(b.p.name)),
+    birthdayRows(app.snapshot.people, year).map((r) => ({
+      ...r,
+      gifts: eventGifts(app.snapshot, r.person.id, 'birthday', r.year),
+      ideas: personBucket(app.snapshot, r.person.id),
+    })),
   );
-  const nextKey = $derived(rows.find((r) => r.key >= todayKey)?.key);
+  const regularRows = $derived(rows.filter((r) => !r.person.nearChristmas));
+  const nearChristmasRows = $derived(rows.filter((r) => r.person.nearChristmas));
+  const nextKey = $derived(
+    rows.reduce<number | undefined>(
+      (best, r) => (r.key >= todayKey && (best === undefined || r.key < best) ? r.key : best),
+      undefined,
+    ),
+  );
   const shared = $derived(sharedBucket(app.snapshot));
 </script>
+
+{#snippet personRow(r: (typeof rows)[number])}
+  <div class="person-row">
+    <div class="card" class:past={r.key < todayKey} class:next={r.key === nextKey}>
+      <GiftList
+        title={r.person.name}
+        titleHref={href.person(r.person.id)}
+        titleNote={`· ${r.dateLabel}${r.person.nearChristmas ? ' 🎄' : ''}`}
+        gifts={r.gifts}
+        target={{ location: 'event', personId: r.person.id, event: 'birthday', year: r.year }}
+        empty="No gifts yet."
+      />
+    </div>
+    <div class="card">
+      <GiftList
+        title={`Ideas for ${r.person.name}`}
+        gifts={r.ideas}
+        target={{ location: 'personBucket', personId: r.person.id }}
+        empty="Nothing here yet."
+      />
+    </div>
+  </div>
+{/snippet}
 
 <header class="page-head">
   <h1>🎂 Birthdays</h1>
@@ -38,30 +61,20 @@
   <div class="card summary"><StateSummary gifts={rows.flatMap((r) => r.gifts)} /></div>
 {/if}
 
-{#each rows as r (r.p.id)}
-  <div class="person-row">
-    <div class="card" class:past={r.key < todayKey} class:next={r.key === nextKey}>
-      <GiftList
-        title={r.p.name}
-        titleHref={href.person(r.p.id)}
-        titleNote={`· ${formatBirthday(r.p)}${r.p.nearChristmas ? ' 🎄' : ''}`}
-        gifts={r.gifts}
-        target={{ location: 'event', personId: r.p.id, event: 'birthday', year }}
-        empty="No gifts yet."
-      />
-    </div>
-    <div class="card">
-      <GiftList
-        title={`Ideas for ${r.p.name}`}
-        gifts={r.ideas}
-        target={{ location: 'personBucket', personId: r.p.id }}
-        empty="Nothing here yet."
-      />
-    </div>
-  </div>
-{:else}
+{#if rows.length === 0}
   <p class="muted">No people yet. <a href={href.people()}>Add some people</a>.</p>
-{/each}
+{:else}
+  {#each regularRows as r (r.person.id)}
+    {@render personRow(r)}
+  {/each}
+
+  {#if nearChristmasRows.length > 0}
+    <h2 class="divider"><span>🎄 Near Christmas</span></h2>
+    {#each nearChristmasRows as r (r.person.id)}
+      {@render personRow(r)}
+    {/each}
+  {/if}
+{/if}
 
 <div class="card">
   <GiftList

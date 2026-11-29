@@ -81,24 +81,6 @@
   .buckets .card {
     margin: 0;
   }
-  .divider {
-    display: flex;
-    align-items: center;
-    gap: 0.8rem;
-    margin: 1.1rem 0 0.7rem;
-    font-size: 1rem;
-    font-weight: 700;
-    color: var(--muted);
-  }
-  .divider:first-child {
-    margin-top: 0;
-  }
-  .divider::before,
-  .divider::after {
-    content: '';
-    flex: 1;
-    border-top: 1px solid var(--line);
-  }
   /* Wide screens: years on the left, buckets as a side column. Narrow: buckets are sections on top. */
   @media (min-width: 860px) {
     .person-grid {
