@@ -1,6 +1,6 @@
-import type { Gift, Person, Snapshot } from '../src/shared/types';
+import type { Gift, Person, Snapshot } from './types';
 
-/** Persistence abstraction so handlers can run against Sheets or memory. All methods are synchronous. */
+/** Persistence abstraction so handlers can run against Firestore transactions or memory. */
 export interface Store {
   /** Run fn while holding an exclusive lock. Throws BusyError if the lock can't be obtained. */
   withLock<T>(fn: () => T): T;
@@ -15,7 +15,7 @@ export interface Store {
 
 export class BusyError extends Error {}
 
-/** In-memory store, used by tests and the browser mock backend. */
+/** In-memory store, used by tests, Firestore transactions, and the browser mock backend. */
 export class MemoryStore implements Store {
   people: Person[];
   gifts: Gift[];

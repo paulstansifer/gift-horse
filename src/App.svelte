@@ -15,17 +15,16 @@
   const year = defaultChristmasYear();
 
   onMount(() => {
-    void app.refresh();
+    app.connect();
     const onVisible = () => {
-      if (document.visibilityState === 'visible') void app.refresh();
+      if (document.visibilityState === 'visible' && !app.hasLiveSync) void app.refresh();
     };
     document.addEventListener('visibilitychange', onVisible);
     addEventListener('focus', onVisible);
-    const timer = setInterval(onVisible, 60_000);
     return () => {
+      app.stopListening();
       document.removeEventListener('visibilitychange', onVisible);
       removeEventListener('focus', onVisible);
-      clearInterval(timer);
     };
   });
 
@@ -44,7 +43,9 @@
 </div>
 
 <main>
-  {#if !app.configured || route.name === 'settings'}
+  {#if route.name === 'join'}
+    <SettingsView joinCode={route.code} />
+  {:else if !app.configured || route.name === 'settings'}
     <SettingsView />
   {:else if !app.loaded}
     <p class="muted loading">Loading…</p>

@@ -1,33 +1,166 @@
-import { handle } from '../backend/handlers';
-import { MemoryStore } from '../backend/store';
-import type { Request, Response, Snapshot } from './shared/types';
+import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
+import { doc, getDoc, getFirestore, onSnapshot, runTransaction, type Firestore } from 'firebase/firestore';
+import { firebaseConfig, isFirebaseConfigured } from './firebaseConfig';
+import { handle, type Deps } from './shared/handlers';
+import { MemoryStore } from './shared/store';
+import type { Gift, Person, Request, Response, Snapshot } from './shared/types';
+import { isValidSyncCode, normalizeSyncCode } from './syncCode';
 
 export interface Api {
   call(req: Request): Promise<Response>;
+  /** Subscribe to real-time snapshot updates (when supported by the backend). */
+  subscribe?(onUpdate: (s: Snapshot) => void, onError?: (err: Error) => void): () => void;
+  /** Create an empty family document for a newly generated sync code. */
+  createFamily?(): Promise<Response>;
 }
 
 export const IS_MOCK = import.meta.env.MODE === 'mock';
 
-/** Talks to the Apps Script web app. text/plain avoids a CORS preflight, which Apps Script can't answer. */
-export class HttpApi implements Api {
-  constructor(
-    private url: string,
-    private passphrase: string,
-  ) { }
-  async call(req: Request): Promise<Response> {
-    const res = await fetch(this.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ ...req, passphrase: this.passphrase }),
-      redirect: 'follow',
+export interface FamilyDoc {
+  people: Person[];
+  gifts: Gift[];
+  updatedAt?: string;
+}
+
+/** Minimal document storage interface (implemented by Firestore; mocked in unit tests). */
+export interface DocBackend {
+  get(): Promise<FamilyDoc | null>;
+  create(data: FamilyDoc): Promise<boolean>; // returns false if doc already exists
+  transact<T>(fn: (current: FamilyDoc | null) => { result: T; next?: FamilyDoc }): Promise<T>;
+  subscribe(onDoc: (doc: FamilyDoc | null) => void, onError?: (err: Error) => void): () => void;
+}
+
+let cachedDb: Firestore | null = null;
+
+function getDb(): Firestore {
+  if (cachedDb) return cachedDb;
+  if (!isFirebaseConfigured()) {
+    throw new Error('Firebase is not configured yet. Fill in src/firebaseConfig.json from your Firebase Console.');
+  }
+  const app: FirebaseApp = getApps()[0] ?? initializeApp(firebaseConfig);
+  cachedDb = getFirestore(app);
+  return cachedDb;
+}
+
+/** Strip undefined values so Firestore accepts all fields cleanly. */
+export function sanitizeDoc(data: FamilyDoc): FamilyDoc {
+  return JSON.parse(JSON.stringify(data)) as FamilyDoc;
+}
+
+function docToSnapshot(data: FamilyDoc): Snapshot {
+  return {
+    people: Array.isArray(data.people) ? data.people : [],
+    gifts: Array.isArray(data.gifts) ? data.gifts : [],
+  };
+}
+
+class FirestoreDocBackend implements DocBackend {
+  private readonly familyId: string;
+  constructor(familyId: string) {
+    this.familyId = familyId;
+  }
+  private ref() {
+    return doc(getDb(), 'families', this.familyId);
+  }
+  async get(): Promise<FamilyDoc | null> {
+    const snap = await getDoc(this.ref());
+    return snap.exists() ? (snap.data() as FamilyDoc) : null;
+  }
+  async create(data: FamilyDoc): Promise<boolean> {
+    const ref = this.ref();
+    return runTransaction(getDb(), async (tx) => {
+      const snap = await tx.get(ref);
+      if (snap.exists()) return false;
+      tx.set(ref, sanitizeDoc(data));
+      return true;
     });
-    if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
-    try {
-      return JSON.parse(text) as Response;
-    } catch {
-      throw new Error('Unexpected response from server (is the URL a deployed web app /exec URL?)');
+  }
+  async transact<T>(fn: (current: FamilyDoc | null) => { result: T; next?: FamilyDoc }): Promise<T> {
+    const ref = this.ref();
+    return runTransaction(getDb(), async (tx) => {
+      const snap = await tx.get(ref);
+      const current = snap.exists() ? (snap.data() as FamilyDoc) : null;
+      const { result, next } = fn(current);
+      if (next) tx.set(ref, sanitizeDoc(next));
+      return result;
+    });
+  }
+  subscribe(onDoc: (data: FamilyDoc | null) => void, onError?: (err: Error) => void): () => void {
+    return onSnapshot(
+      this.ref(),
+      (snap) => onDoc(snap.exists() ? (snap.data() as FamilyDoc) : null),
+      (err) => onError?.(err),
+    );
+  }
+}
+
+const defaultDeps: Deps = {
+  newId: () => crypto.randomUUID(),
+  now: () => new Date().toISOString(),
+};
+
+/** Talks to a single Firestore document (`families/{syncCode}`) using atomic transactions. */
+export class FirebaseApi implements Api {
+  private readonly backend: DocBackend;
+  private readonly deps: Deps;
+
+  constructor(syncCodeOrBackend: string | DocBackend, deps: Deps = defaultDeps) {
+    this.deps = deps;
+    if (typeof syncCodeOrBackend === 'string') {
+      const normalized = normalizeSyncCode(syncCodeOrBackend);
+      if (!isValidSyncCode(normalized)) {
+        throw new Error('Invalid sync code (must be 16–64 letters, numbers, hyphens, or underscores).');
+      }
+      this.backend = new FirestoreDocBackend(normalized);
+    } else {
+      this.backend = syncCodeOrBackend;
     }
+  }
+
+  async createFamily(): Promise<Response> {
+    const empty: Snapshot = { people: [], gifts: [] };
+    const created = await this.backend.create({ ...empty, updatedAt: this.deps.now() });
+    if (!created) {
+      return { ok: false, error: 'CONFLICT', message: 'A gift list with that sync code already exists.' };
+    }
+    return { ok: true, snapshot: empty };
+  }
+
+  async call(req: Request): Promise<Response> {
+    if (req.op === 'getAll') {
+      const data = await this.backend.get();
+      if (!data) {
+        return { ok: false, error: 'NOT_FOUND', message: 'No gift list found for that sync code.' };
+      }
+      return { ok: true, snapshot: docToSnapshot(data) };
+    }
+    return this.backend.transact<Response>((current) => {
+      if (!current) {
+        return {
+          result: { ok: false, error: 'NOT_FOUND', message: 'No gift list found for that sync code.' },
+        };
+      }
+      const store = new MemoryStore(docToSnapshot(current));
+      const res = handle(req, store, this.deps);
+      if (!res.ok) return { result: res };
+      return {
+        result: res,
+        next: {
+          people: res.snapshot.people,
+          gifts: res.snapshot.gifts,
+          updatedAt: this.deps.now(),
+        },
+      };
+    });
+  }
+
+  subscribe(onUpdate: (s: Snapshot) => void, onError?: (err: Error) => void): () => void {
+    return this.backend.subscribe(
+      (data) => {
+        if (data) onUpdate(docToSnapshot(data));
+      },
+      onError,
+    );
   }
 }
 

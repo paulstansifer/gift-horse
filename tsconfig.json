@@ -13,5 +13,6 @@
     "verbatimModuleSyntax": true,
     "allowImportingTsExtensions": false
   },
-  "include": ["src/**/*.ts", "src/**/*.svelte", "backend/store.ts", "backend/handlers.ts"]
+  "include": ["src/**/*.ts", "src/**/*.svelte"],
+  "exclude": ["src/shared/import.test.ts"]
 }

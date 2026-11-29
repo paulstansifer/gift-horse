@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { handle } from './handlers';
 import { MemoryStore } from './store';
-import type { Request } from '../src/shared/types';
+import type { Request } from './types';
 
 // Dry-runs import-out/requests.json (from scripts/import-gifts.mjs) through the real handlers.
 describe.skipIf(!existsSync('import-out/requests.json'))('generated import', () => {

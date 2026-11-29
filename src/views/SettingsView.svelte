@@ -1,54 +1,110 @@
 <script lang="ts">
-  import { app, makeApi } from '../store.svelte';
+  import { untrack } from 'svelte';
+  import { app } from '../store.svelte';
   import { IS_MOCK } from '../api';
+  import { isFirebaseConfigured } from '../firebaseConfig';
+  import { formatSyncCode, inviteUrl, normalizeSyncCode } from '../syncCode';
   import Icon from '../components/Icon.svelte';
 
-  // svelte-ignore state_referenced_locally
-  let url = $state(app.settings.url);
-  // svelte-ignore state_referenced_locally
-  let passphrase = $state(app.settings.passphrase);
-  let status = $state('');
-  let testing = $state(false);
-  let copying = $state(false);
-  let copyStatus = $state('');
+  let { joinCode }: { joinCode?: string } = $props();
 
-  const codeGsUrl = `${import.meta.env.BASE_URL}Code.gs`;
+  let codeInput = $state('');
+  let status = $state('');
+  let busy = $state(false);
+  let copyStatus = $state('');
+  let handledJoin = $state('');
+
+  const firebaseReady = isFirebaseConfigured();
   const repoUrl = 'https://github.com/paulstansifer/gift-horse';
 
-  async function copyCode() {
-    copying = true;
-    copyStatus = '';
+  const currentNormalized = $derived(normalizeSyncCode(app.settings.syncCode));
+  const connected = $derived(!app.isMock && currentNormalized !== '' && app.configured);
+  const displayCode = $derived(connected ? formatSyncCode(app.settings.syncCode) : '');
+
+  const pendingSwitch = $derived(
+    joinCode && connected && normalizeSyncCode(joinCode) !== currentNormalized ? formatSyncCode(joinCode) : null,
+  );
+
+  // Auto-join when opened via an invite link (#/join/<code>) and not already on a different list.
+  $effect(() => {
+    const code = joinCode;
+    if (!code || IS_MOCK) return;
+    const norm = normalizeSyncCode(code);
+    if (untrack(() => handledJoin) === norm) return;
+    if (connected && norm === currentNormalized) {
+      handledJoin = norm;
+      replaceHash('#/');
+      return;
+    }
+    if (connected && norm !== currentNormalized) return; // wait for confirmation button
+    handledJoin = norm;
+    codeInput = formatSyncCode(code);
+    void doJoin(code);
+  });
+
+  function replaceHash(hash: string) {
+    history.replaceState(null, '', hash);
+    location.hash = hash;
+  }
+
+  async function doCreate() {
+    busy = true;
+    status = 'Creating list…';
     try {
-      const res = await fetch(codeGsUrl);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      await navigator.clipboard.writeText(await res.text());
-      copyStatus = '✅ Copied!';
-    } catch (e) {
-      copyStatus = `❌ ${e instanceof Error ? e.message : e}`;
+      const res = await app.createNewList();
+      if (res.ok) {
+        status = '';
+        app.showToast('Created a new family list! Share the invite link with your partner.', 'info');
+      } else {
+        status = `❌ ${res.message}`;
+      }
     } finally {
-      copying = false;
+      busy = false;
     }
   }
 
-  async function test() {
-    testing = true;
-    status = 'Testing…';
+  async function doJoin(raw: string) {
+    busy = true;
+    status = 'Connecting…';
     try {
-      const r = await makeApi({ url, passphrase, mock: false }).call({ op: 'getAll' });
-      status = r.ok
-        ? `✅ Connected: ${r.snapshot.people.length} people, ${r.snapshot.gifts.length} gifts.`
-        : `❌ ${r.message}`;
-    } catch (e) {
-      status = `❌ ${e instanceof Error ? e.message : e}`;
+      const res = await app.joinList(raw);
+      if (res.ok) {
+        status = '';
+        codeInput = '';
+        app.showToast(
+          `Connected (${res.snapshot.people.length} people, ${res.snapshot.gifts.length} gifts).`,
+          'info',
+        );
+        replaceHash('#/');
+      } else {
+        status = `❌ ${res.message}`;
+      }
     } finally {
-      testing = false;
+      busy = false;
     }
   }
 
-  function save(e: Event) {
+  function submitJoin(e: Event) {
     e.preventDefault();
-    app.saveSettings({ url: url.trim(), passphrase, mock: false });
-    location.hash = '#/';
+    void doJoin(codeInput);
+  }
+
+  async function copy(text: string, label: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      copyStatus = `✅ ${label} copied!`;
+      setTimeout(() => (copyStatus = ''), 2500);
+    } catch {
+      copyStatus = '❌ Could not access clipboard';
+    }
+  }
+
+  function disconnect() {
+    if (!confirm('Disconnect this device from the current gift list? (Your data stays saved in the cloud; save your sync code first if you want to reconnect.)')) {
+      return;
+    }
+    app.disconnect();
+    status = '';
   }
 
   function toggleMock(e: Event) {
@@ -60,9 +116,26 @@
   <h1><Icon name="settings" /> Settings</h1>
 </header>
 
+{#if pendingSwitch}
+  <div class="card join-confirm">
+    <p>
+      <strong>Switch gift list?</strong> You're currently connected to <code>{displayCode}</code>.
+      Switch to <code>{pendingSwitch}</code>?
+    </p>
+    <p class="muted small">Make sure you've saved your current sync code if you want to return to it later.</p>
+    <div class="row">
+      <button type="button" class="btn primary" disabled={busy} onclick={() => doJoin(pendingSwitch)}>
+        Switch list
+      </button>
+      <button type="button" class="btn" disabled={busy} onclick={() => replaceHash('#/')}>Cancel</button>
+    </div>
+    {#if status}<p>{status}</p>{/if}
+  </div>
+{/if}
+
 {#if IS_MOCK}
   <div class="card mock-card">
-    <p>Running in <strong>mock mode</strong>: data is stored in this browser only. No settings needed.</p>
+    <p>Running in <strong>mock mode</strong>: data is stored in this browser only. No sync code needed.</p>
     <div class="row">
       <button type="button" class="btn small" onclick={() => app.resetMock()}>Reset sample data</button>
     </div>
@@ -74,8 +147,7 @@
         <span>
           <strong>Mock mode</strong>
           <span class="muted small block">
-            Try Gift Horse with local sample data before setting up a Google Sheet. Changes stay in this browser and
-            are never synced to a real sheet.
+            Try Gift Horse with local sample data. Changes stay in this browser and are never synced.
           </span>
         </span>
         <input
@@ -97,100 +169,124 @@
   </div>
 {/if}
 
-<form class="card settings" onsubmit={save}>
-  <p class="muted small">
-    Paste the <em>Web app URL</em> from your Apps Script deployment (ends in <code>/exec</code>) and the passphrase you set
-    in its script properties. Both are stored only on this device.
-  </p>
-  <label>
-    Apps Script URL
-    <input type="url" bind:value={url} placeholder="https://script.google.com/macros/s/…/exec" required={!IS_MOCK} />
-  </label>
-  <label>
-    Passphrase
-    <input type="password" bind:value={passphrase} autocomplete="current-password" required={!IS_MOCK} />
-  </label>
-  <div class="row">
-    <button type="submit" class="btn primary">Save</button>
-    <button type="button" class="btn" onclick={test} disabled={testing || (!IS_MOCK && !url)}>Test connection</button>
-  </div>
-  {#if status}<p>{status}</p>{/if}
-</form>
+{#if !IS_MOCK}
+  {#if !firebaseReady}
+    <div class="card settings">
+      <p><strong>Firebase is not configured yet.</strong></p>
+      <p class="muted small">
+        Fill in <code>src/firebaseConfig.json</code> with your Firebase Web App config (or set
+        <code>VITE_FIREBASE_*</code> environment variables) and publish <code>firestore.rules</code>.
+        You can still turn on <strong>Mock mode</strong> above to try the app locally.
+      </p>
+    </div>
+  {:else if connected}
+    <div class="card settings">
+      <h2>Connected family list</h2>
+      <p class="muted small">
+        Changes sync automatically across devices. Share the invite link or sync code with your partner to connect
+        another phone or computer.
+      </p>
+      <div class="code-box"><code>{displayCode}</code></div>
+      <div class="row">
+        <button type="button" class="btn primary" onclick={() => copy(inviteUrl(displayCode), 'Invite link')}>
+          🔗 Copy invite link
+        </button>
+        <button type="button" class="btn" onclick={() => copy(displayCode, 'Sync code')}>
+          📋 Copy sync code
+        </button>
+        <a class="btn" href="#/">Open list →</a>
+      </div>
+      {#if copyStatus}<p class="small muted">{copyStatus}</p>{/if}
+      <div class="divider"></div>
+      <div class="row">
+        <button type="button" class="btn small" onclick={disconnect}>Disconnect / switch list</button>
+      </div>
+    </div>
+  {:else}
+    <div class="card settings">
+      <h2>Start a new family list</h2>
+      <p class="muted small">
+        Generates a private sync code and creates a new shared gift list. No account required.
+      </p>
+      <div class="row">
+        <button type="button" class="btn primary" onclick={doCreate} disabled={busy}>
+          ✨ Create new family list
+        </button>
+      </div>
+    </div>
 
-<details class="card setup" open={!app.configured}>
-  <summary>Setup instructions</summary>
+    <form class="card settings" onsubmit={submitJoin}>
+      <h2>Join an existing list</h2>
+      <p class="muted small">
+        Paste a sync code from another device (or just open the invite link on this device).
+      </p>
+      <label>
+        Sync code
+        <input
+          type="text"
+          bind:value={codeInput}
+          placeholder="xxxx-xxxx-xxxx-xxxx-xxxx"
+          autocomplete="off"
+          spellcheck="false"
+          required
+        />
+      </label>
+      <div class="row">
+        <button type="submit" class="btn primary" disabled={busy || !codeInput.trim()}>Connect</button>
+      </div>
+      {#if status}<p>{status}</p>{/if}
+    </form>
+  {/if}
+{/if}
+
+<details class="card setup">
+  <summary>About sync &amp; installing as an app</summary>
   <div class="setup-body">
+    <p>
+      Anyone with your <strong>sync code</strong> or <strong>invite link</strong> can read and edit your gift list.
+      Save the sync code somewhere safe (like a password manager) in case you lose access to all your devices.
+    </p>
+    <p>
+      To install as an app: on iOS use <strong>Share → Add to Home Screen</strong>; on Android/Chrome use the browser's
+      install prompt.
+    </p>
     <p class="muted small">
-      Your data lives in a Google Sheet you own, with a small Google Apps Script attached to it acting as the API.
-    </p>
-
-    <h2>1. Create the backend (about 5 minutes)</h2>
-    <ol>
-      <li>
-        Create a new Google Sheet (e.g. "Gift Horse data"). You can share it with your partner if you like, though it's
-        not required for the app to work.
-      </li>
-      <li>
-        In the sheet, open <strong>Extensions → Apps Script</strong>. Delete the contents of <code>Code.gs</code>, paste
-        in the backend script, and save.
-        <div class="row actions">
-          <button type="button" class="btn small" onclick={copyCode} disabled={copying}><Icon name="content_copy" /> Copy Code.gs</button>
-          <a class="btn small" href={codeGsUrl} download="Code.gs"><Icon name="download" /> Download Code.gs</a>
-          {#if copyStatus}<span class="small muted">{copyStatus}</span>{/if}
-        </div>
-      </li>
-      <li>
-        Open <strong>Project Settings (⚙️) → Script properties → Add script property</strong>: name
-        <code>PASSPHRASE</code>, value: a long passphrase you'll type once on each device.
-      </li>
-      <li>
-        Open <strong>Deploy → New deployment</strong> and choose type <strong>Web app</strong>:
-        <ul>
-          <li><em>Execute as:</em> <strong>Me</strong></li>
-          <li><em>Who has access:</em> <strong>Anyone</strong></li>
-        </ul>
-        Click <strong>Deploy</strong> and authorize when prompted (Google shows an "unverified app" warning because it's
-        your own script: choose <em>Advanced → Go to … (unsafe)</em>).
-      </li>
-      <li>
-        Copy the <strong>Web app URL</strong> (ends in <code>/exec</code>), paste it and your passphrase into the form
-        above, tap <strong>Test connection</strong>, then <strong>Save</strong>.
-      </li>
-    </ol>
-    <p class="muted small">
-      The <code>People</code> and <code>Gifts</code> tabs (and any new columns added in later versions) are created
-      automatically on first use.
-    </p>
-
-    <h2>2. On each phone or computer</h2>
-    <p>
-      Open this site, enter the same Web app URL and passphrase above, tap <strong>Test connection</strong>, then
-      <strong>Save</strong>. To install as an app: on iOS use <strong>Share → Add to Home Screen</strong>; on
-      Android/Chrome use the browser's install prompt.
-    </p>
-
-    <h2>Updating the backend later</h2>
-    <p>
-      Paste the new <code>Code.gs</code> into Apps Script and save, then open
-      <strong>Deploy → Manage deployments → ✏️ → Version: New version → Deploy</strong>. Your Web app URL stays the
-      same.
-    </p>
-
-    <h2>Self-hosting &amp; security</h2>
-    <p>
-      Anyone with <strong>both</strong> the Web app URL and the passphrase can read and edit your data; neither is
-      stored in this repo. To inspect the source, build <code>Code.gs</code> yourself, or host your own copy on GitHub
-      Pages, see the
+      Source code and self-hosting instructions:
       <a href={repoUrl} target="_blank" rel="noopener">GitHub repository</a>.
     </p>
   </div>
 </details>
 
 <style>
-  .settings {
+  .settings,
+  .join-confirm {
     display: flex;
     flex-direction: column;
     gap: 0.7rem;
+  }
+  .settings h2 {
+    font-size: 1rem;
+    margin: 0;
+  }
+  .code-box {
+    padding: 0.6rem 0.8rem;
+    border-radius: 8px;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    text-align: center;
+    word-break: break-all;
+  }
+  .code-box code {
+    border: none;
+    background: transparent;
+    padding: 0;
+    font-size: inherit;
+  }
+  .divider {
+    border-top: 1px solid var(--line);
+    margin: 0.2rem 0;
   }
   .mock-card {
     display: flex;
@@ -270,24 +366,6 @@
     gap: 0.6rem;
     margin-top: 0.7rem;
     font-size: 0.92rem;
-  }
-  .setup-body h2 {
-    font-size: 1rem;
-    margin: 0.4rem 0 0;
-  }
-  .setup-body ol,
-  .setup-body ul {
-    margin: 0;
-    padding-left: 1.3rem;
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-  }
-  .setup-body ul {
-    margin: 0.3rem 0;
-  }
-  .actions {
-    margin-top: 0.4rem;
   }
   code {
     font-size: 0.88em;

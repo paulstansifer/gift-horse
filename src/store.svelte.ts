@@ -1,8 +1,9 @@
-import { handle } from '../backend/handlers';
-import { MemoryStore } from '../backend/store';
-import { clearMockDb, HttpApi, IS_MOCK, MockApi, type Api } from './api';
+import { handle } from './shared/handlers';
+import { MemoryStore } from './shared/store';
+import { clearMockDb, FirebaseApi, IS_MOCK, MockApi, type Api } from './api';
 import { giftPosition, giftTarget, targetKey } from './shared/domain';
 import type { Gift, GiftFields, PersonFields, Request, Snapshot, Target } from './shared/types';
+import { formatSyncCode, generateSyncCode, isValidSyncCode, normalizeSyncCode } from './syncCode';
 
 const SETTINGS_KEY = 'gift-horse-settings';
 
@@ -17,22 +18,24 @@ export interface Tombstone {
 }
 
 export interface Settings {
-  url: string;
-  passphrase: string;
+  syncCode: string;
   mock: boolean;
 }
 
 function loadSettings(): Settings {
   try {
     const s = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? '{}');
-    return { url: s.url ?? '', passphrase: s.passphrase ?? '', mock: Boolean(s.mock) };
+    return { syncCode: typeof s.syncCode === 'string' ? s.syncCode : '', mock: Boolean(s.mock) };
   } catch {
-    return { url: '', passphrase: '', mock: false };
+    return { syncCode: '', mock: false };
   }
 }
 
-export function makeApi(s: Settings): Api {
-  return IS_MOCK || s.mock ? new MockApi() : new HttpApi(s.url.trim(), s.passphrase);
+export function makeApi(s: Settings): Api | null {
+  if (IS_MOCK || s.mock) return new MockApi();
+  const normalized = normalizeSyncCode(s.syncCode);
+  if (!isValidSyncCode(normalized)) return null;
+  return new FirebaseApi(normalized);
 }
 
 const newId = () => crypto.randomUUID();
@@ -47,9 +50,10 @@ class AppState {
   toast = $state<{ message: string; kind: 'error' | 'info' } | null>(null);
   settings = $state<Settings>(loadSettings());
 
-  private api: Api = makeApi(this.settings);
+  private api: Api | null = makeApi(this.settings);
+  private unsubscribe: (() => void) | null = null;
   private queue: Promise<void> = Promise.resolve();
-  /** Bumped whenever a write fails; queued writes from an older generation are dropped. */
+  /** Bumped whenever a write fails or settings change; queued writes from an older generation are dropped. */
   private generation = 0;
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -58,20 +62,98 @@ class AppState {
   }
 
   get configured(): boolean {
-    return this.isMock || (this.settings.url.trim() !== '' && this.settings.passphrase !== '');
+    return this.isMock || isValidSyncCode(normalizeSyncCode(this.settings.syncCode));
   }
 
-  saveSettings(s: Settings) {
+  get hasLiveSync(): boolean {
+    return Boolean(this.api?.subscribe);
+  }
+
+  /** Start listening to real-time updates (or perform initial refresh in mock mode). */
+  connect() {
+    this.stopListening();
+    if (!this.configured || !this.api) return;
+    if (this.api.subscribe) {
+      const gen = this.generation;
+      this.loading = !this.loaded;
+      try {
+        this.unsubscribe = this.api.subscribe(
+          (snap) => {
+            if (gen !== this.generation) return;
+            this.loading = false;
+            if (this.pending === 0) {
+              this.setSnapshot(snap);
+              this.loaded = true;
+            }
+          },
+          (err) => {
+            if (gen !== this.generation) return;
+            this.loading = false;
+            this.showToast(`Sync error: ${err.message}`);
+          },
+        );
+      } catch (e) {
+        this.loading = false;
+        this.showToast(`Couldn't connect: ${e instanceof Error ? e.message : e}`);
+      }
+    } else {
+      void this.refresh();
+    }
+  }
+
+  stopListening() {
+    this.unsubscribe?.();
+    this.unsubscribe = null;
+  }
+
+  saveSettings(s: Settings, initialSnapshot?: Snapshot) {
+    this.stopListening();
     this.settings = s;
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s));
     this.generation++;
     this.api = makeApi(s);
-    this.snapshot = { people: [], gifts: [] };
+    this.snapshot = initialSnapshot ?? { people: [], gifts: [] };
     this.tombstones = [];
     this.pending = 0;
     this.loading = false;
-    this.loaded = false;
-    void this.refresh();
+    this.loaded = Boolean(initialSnapshot);
+    this.connect();
+  }
+
+  /** Create a brand-new family gift list in Firestore and switch to it. */
+  async createNewList(): Promise<{ ok: true; syncCode: string } | { ok: false; message: string }> {
+    const syncCode = generateSyncCode();
+    try {
+      const api = new FirebaseApi(syncCode);
+      const res = await api.createFamily();
+      if (!res.ok) return { ok: false, message: res.message };
+      this.saveSettings({ syncCode, mock: false }, res.snapshot);
+      return { ok: true, syncCode };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  /** Verify an existing sync code exists in Firestore, then connect to it. */
+  async joinList(rawCode: string): Promise<{ ok: true; syncCode: string; snapshot: Snapshot } | { ok: false; message: string }> {
+    const normalized = normalizeSyncCode(rawCode);
+    if (!isValidSyncCode(normalized)) {
+      return { ok: false, message: 'Sync code must be 16–64 letters, numbers, hyphens, or underscores.' };
+    }
+    try {
+      const api = new FirebaseApi(normalized);
+      const res = await api.call({ op: 'getAll' });
+      if (!res.ok) return { ok: false, message: res.message };
+      const formatted = formatSyncCode(normalized);
+      this.saveSettings({ syncCode: formatted, mock: false }, res.snapshot);
+      return { ok: true, syncCode: formatted, snapshot: res.snapshot };
+    } catch (e) {
+      return { ok: false, message: e instanceof Error ? e.message : String(e) };
+    }
+  }
+
+  disconnect() {
+    this.saveSettings({ syncCode: '', mock: false });
   }
 
   setMock(mock: boolean) {
@@ -109,7 +191,7 @@ class AppState {
   }
 
   async refresh() {
-    if (!this.configured || this.pending > 0 || this.loading) return;
+    if (!this.configured || !this.api || this.pending > 0 || this.loading) return;
     this.loading = true;
     const gen = this.generation;
     try {
@@ -132,6 +214,10 @@ class AppState {
 
   /** Apply a write optimistically, then send it. Writes are sent one at a time, in order. */
   send(req: Request): boolean {
+    if (!this.api) {
+      this.showToast('Not connected to a gift list.');
+      return false;
+    }
     const local = handle(req, new MemoryStore($state.snapshot(this.snapshot)), { newId, now });
     if (!local.ok) {
       this.showToast(local.message);
@@ -140,17 +226,19 @@ class AppState {
     this.setSnapshot(local.snapshot);
     this.pending++;
     const gen = this.generation;
+    const api = this.api;
     this.queue = this.queue.then(async () => {
       let failed = false;
       try {
         if (gen !== this.generation) return; // an earlier write failed or settings changed; drop this one
-        const r = await this.api.call(req);
+        const r = await api.call(req);
         if (gen !== this.generation) return;
         if (r.ok) {
           if (this.pending === 1) this.setSnapshot(r.snapshot);
         } else {
           failed = true;
           this.generation++;
+          this.pending = 0;
           if (r.snapshot) this.setSnapshot(r.snapshot);
           this.showToast(r.message, r.error === 'CONFLICT' ? 'info' : 'error');
         }
@@ -158,11 +246,13 @@ class AppState {
         if (gen !== this.generation) return;
         failed = true;
         this.generation++;
+        this.pending = 0;
         this.showToast(`Save failed: ${e instanceof Error ? e.message : e}. Reloading.`);
       } finally {
-        if (gen === this.generation) {
+        if (!failed && gen === this.generation) {
           this.pending--;
-          if (failed && this.pending === 0) void this.refresh();
+        } else if (failed && this.generation === gen + 1) {
+          void this.refresh();
         }
       }
     });

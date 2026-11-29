@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { handle, type Deps } from './handlers';
 import { BusyError, MemoryStore } from './store';
-import type { Request, Response, Snapshot } from '../src/shared/types';
+import type { Request, Response, Snapshot } from './types';
 
 let n = 0;
 const deps: Deps = { newId: () => `id-${String(++n).padStart(6, '0')}`, now: () => '2026-11-27T00:00:00Z' };

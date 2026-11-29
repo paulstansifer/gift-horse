@@ -2,7 +2,7 @@
 // One-off importer for the legacy gift spreadsheet.
 //
 //   node scripts/import-gifts.mjs /tmp/gift-data.csv [outDir=import-out]
-//   node scripts/import-gifts.mjs /tmp/gift-data.csv import-out --post   (needs GIFT_HORSE_URL, GIFT_HORSE_PASSPHRASE)
+//   node scripts/import-gifts.mjs /tmp/gift-data.csv import-out --post   (needs GIFT_HORSE_SYNC_CODE)
 //
 // Writes outDir/requests.json (createPerson/createGift requests for the existing API) and outDir/review.md
 // (every source cell next to the items it was split into, for spot-checking).
@@ -228,12 +228,83 @@ if (warnings.length) console.error('WARNINGS:\n' + warnings.join('\n'));
 if (problems.length) { console.error('PROBLEMS:\n' + problems.join('\n')); process.exitCode = 1; }
 
 if (flags.includes('--post') && !problems.length) {
-  const url = process.env.GIFT_HORSE_URL, passphrase = process.env.GIFT_HORSE_PASSPHRASE;
-  if (!url || !passphrase) { console.error('Set GIFT_HORSE_URL and GIFT_HORSE_PASSPHRASE'); process.exit(2); }
-  for (const [n, req] of requests.entries()) {
-    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...req, passphrase }), redirect: 'follow' });
-    const body = await res.json();
-    if (!body.ok) { console.error(`request ${n} failed: ${body.error}: ${body.message}`); process.exit(1); }
+  const rawCode = process.env.GIFT_HORSE_SYNC_CODE ?? '';
+  const cleaned = rawCode.trim().replace(/[\s-]+/g, '');
+  const familyId = cleaned.length === 20 && /^[0-9a-zA-Z]+$/.test(cleaned) ? cleaned.toLowerCase() : cleaned;
+  if (!/^[A-Za-z0-9_-]{16,64}$/.test(familyId)) {
+    console.error('Set GIFT_HORSE_SYNC_CODE to a valid sync code (16–64 letters, numbers, hyphens, or underscores)');
+    process.exit(2);
   }
-  console.log('posted', requests.length, 'requests');
+  const defaults = JSON.parse(fs.readFileSync(new URL('../src/firebaseConfig.json', import.meta.url), 'utf8'));
+  const firebaseConfig = {
+    apiKey: process.env.VITE_FIREBASE_API_KEY || defaults.apiKey,
+    authDomain: process.env.VITE_FIREBASE_AUTH_DOMAIN || defaults.authDomain,
+    projectId: process.env.VITE_FIREBASE_PROJECT_ID || defaults.projectId,
+    storageBucket: process.env.VITE_FIREBASE_STORAGE_BUCKET || defaults.storageBucket,
+    messagingSenderId: process.env.VITE_FIREBASE_MESSAGING_SENDER_ID || defaults.messagingSenderId,
+    appId: process.env.VITE_FIREBASE_APP_ID || defaults.appId,
+  };
+  if (!firebaseConfig.apiKey || !firebaseConfig.projectId || !firebaseConfig.appId) {
+    console.error('Firebase is not configured. Fill in src/firebaseConfig.json or set VITE_FIREBASE_* env vars.');
+    process.exit(2);
+  }
+
+  const { initializeApp } = await import('firebase/app');
+  const { doc, getFirestore, runTransaction } = await import('firebase/firestore');
+  const app = initializeApp(firebaseConfig);
+  const db = getFirestore(app);
+  const ref = doc(db, 'families', familyId);
+
+  const targetKey = (t) =>
+    t.location === 'sharedBucket'
+      ? 'shared'
+      : t.location === 'personBucket'
+        ? `bucket:${t.personId}`
+        : `event:${t.personId}:${t.event}:${t.year}`;
+
+  await runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const cur = snap.exists() ? snap.data() : { people: [], gifts: [] };
+    const nextPeople = Array.isArray(cur.people) ? [...cur.people] : [];
+    const nextGifts = Array.isArray(cur.gifts) ? [...cur.gifts] : [];
+    const personIds = new Set(nextPeople.map((p) => p.id));
+    const giftIds = new Set(nextGifts.map((g) => g.id));
+    const maxPos = new Map();
+    for (const g of nextGifts) {
+      const k = targetKey(g);
+      const pos = typeof g.position === 'number' && Number.isFinite(g.position) ? g.position : Date.parse(g.createdAt) || 0;
+      maxPos.set(k, Math.max(maxPos.get(k) ?? 0, pos));
+    }
+    const baseMs = Date.parse(stamp);
+    for (const req of people) {
+      if (personIds.has(req.id)) throw new Error(`CONFLICT: person id already exists: ${req.id}`);
+      personIds.add(req.id);
+      nextPeople.push({ id: req.id, ...req.fields, version: 1 });
+    }
+    for (const req of gifts) {
+      if (giftIds.has(req.id)) throw new Error(`CONFLICT: gift id already exists: ${req.id}`);
+      giftIds.add(req.id);
+      const t = req.target;
+      const k = targetKey(t);
+      const pos = Math.max(baseMs, (maxPos.get(k) ?? 0) + 1024);
+      maxPos.set(k, pos);
+      nextGifts.push({
+        id: req.id,
+        name: req.fields.name.trim(),
+        notes: req.fields.notes ?? '',
+        state: req.fields.state,
+        location: t.location,
+        personId: t.location === 'sharedBucket' ? '' : t.personId,
+        event: t.location === 'event' ? t.event : '',
+        year: t.location === 'event' ? t.year : null,
+        createdAt: stamp,
+        updatedAt: stamp,
+        version: 1,
+        position: pos,
+      });
+    }
+    tx.set(ref, { people: nextPeople, gifts: nextGifts, updatedAt: stamp });
+  });
+  console.log(`imported ${people.length} people and ${gifts.length} gifts to families/${familyId}`);
+  process.exit(0);
 }

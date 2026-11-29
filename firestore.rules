@@ -1,0 +1,19 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /families/{familyId} {
+      // Allow reading/writing only by exact document ID of length 16-64.
+      // Disallow listing (so sync codes cannot be enumerated) and deleting.
+      allow get: if familyId.matches('^[A-Za-z0-9_-]{16,64}$');
+      allow create, update: if familyId.matches('^[A-Za-z0-9_-]{16,64}$')
+        && request.resource.data.keys().hasAll(['people', 'gifts'])
+        && request.resource.data.people is list
+        && request.resource.data.gifts is list;
+      allow list, delete: if false;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

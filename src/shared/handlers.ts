@@ -11,8 +11,8 @@ import {
   validateGiftFields,
   validatePersonFields,
   validateTarget,
-} from '../src/shared/domain';
-import type { Gift, Person, Request, Response, Snapshot } from '../src/shared/types';
+} from './domain';
+import type { Gift, Person, Request, Response, Snapshot } from './types';
 import { BusyError, type Store } from './store';
 
 export interface Deps {

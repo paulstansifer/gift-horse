@@ -6,7 +6,8 @@ export type Route =
   | { name: 'person'; id: string }
   | { name: 'ideas' }
   | { name: 'people' }
-  | { name: 'settings' };
+  | { name: 'settings' }
+  | { name: 'join'; code: string };
 
 function int(s: string | undefined, fallback: number): number {
   const n = Number(s);
@@ -30,6 +31,9 @@ export function parse(hash: string): Route {
     case 'people':
       return { name: 'people' };
     case 'settings':
+      return { name: 'settings' };
+    case 'join':
+      if (parts[1]) return { name: 'join', code: parts[1] };
       return { name: 'settings' };
     case 'christmas':
       return { name: 'christmas', year: int(parts[1], y) };
