@@ -8,6 +8,26 @@
   let passphrase = $state(app.settings.passphrase);
   let status = $state('');
   let testing = $state(false);
+  let copying = $state(false);
+  let copyStatus = $state('');
+
+  const codeGsUrl = `${import.meta.env.BASE_URL}Code.gs`;
+  const repoUrl = 'https://github.com/paulstansifer/gift-horse';
+
+  async function copyCode() {
+    copying = true;
+    copyStatus = '';
+    try {
+      const res = await fetch(codeGsUrl);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      await navigator.clipboard.writeText(await res.text());
+      copyStatus = '✅ Copied!';
+    } catch (e) {
+      copyStatus = `❌ ${e instanceof Error ? e.message : e}`;
+    } finally {
+      copying = false;
+    }
+  }
 
   async function test() {
     testing = true;
@@ -59,6 +79,75 @@
   {#if status}<p>{status}</p>{/if}
 </form>
 
+<details class="card setup" open={!app.configured}>
+  <summary>Setup instructions</summary>
+  <div class="setup-body">
+    <p class="muted small">
+      Your data lives in a Google Sheet you own, with a small Google Apps Script attached to it acting as the API.
+    </p>
+
+    <h2>1. Create the backend (about 5 minutes)</h2>
+    <ol>
+      <li>
+        Create a new Google Sheet (e.g. "Gift Horse data"). You can share it with your partner if you like, though it's
+        not required for the app to work.
+      </li>
+      <li>
+        In the sheet, open <strong>Extensions → Apps Script</strong>. Delete the contents of <code>Code.gs</code>, paste
+        in the backend script, and save.
+        <div class="row actions">
+          <button type="button" class="btn small" onclick={copyCode} disabled={copying}>📋 Copy Code.gs</button>
+          <a class="btn small" href={codeGsUrl} download="Code.gs">⬇ Download Code.gs</a>
+          {#if copyStatus}<span class="small muted">{copyStatus}</span>{/if}
+        </div>
+      </li>
+      <li>
+        Open <strong>Project Settings (⚙️) → Script properties → Add script property</strong>: name
+        <code>PASSPHRASE</code>, value: a long passphrase you'll type once on each device.
+      </li>
+      <li>
+        Open <strong>Deploy → New deployment</strong> and choose type <strong>Web app</strong>:
+        <ul>
+          <li><em>Execute as:</em> <strong>Me</strong></li>
+          <li><em>Who has access:</em> <strong>Anyone</strong></li>
+        </ul>
+        Click <strong>Deploy</strong> and authorize when prompted (Google shows an "unverified app" warning because it's
+        your own script: choose <em>Advanced → Go to … (unsafe)</em>).
+      </li>
+      <li>
+        Copy the <strong>Web app URL</strong> (ends in <code>/exec</code>), paste it and your passphrase into the form
+        above, tap <strong>Test connection</strong>, then <strong>Save</strong>.
+      </li>
+    </ol>
+    <p class="muted small">
+      The <code>People</code> and <code>Gifts</code> tabs (and any new columns added in later versions) are created
+      automatically on first use.
+    </p>
+
+    <h2>2. On each phone or computer</h2>
+    <p>
+      Open this site, enter the same Web app URL and passphrase above, tap <strong>Test connection</strong>, then
+      <strong>Save</strong>. To install as an app: on iOS use <strong>Share → Add to Home Screen</strong>; on
+      Android/Chrome use the browser's install prompt.
+    </p>
+
+    <h2>Updating the backend later</h2>
+    <p>
+      Paste the new <code>Code.gs</code> into Apps Script and save, then open
+      <strong>Deploy → Manage deployments → ✏️ → Version: New version → Deploy</strong>. Your Web app URL stays the
+      same.
+    </p>
+
+    <h2>Self-hosting &amp; security</h2>
+    <p>
+      Anyone with <strong>both</strong> the Web app URL and the passphrase can read and edit your data; neither is
+      stored in this repo. To inspect the source, build <code>Code.gs</code> yourself, or host your own copy on GitHub
+      Pages, see the
+      <a href={repoUrl} target="_blank" rel="noopener">GitHub repository</a>.
+    </p>
+  </div>
+</details>
+
 <style>
   .settings {
     display: flex;
@@ -73,9 +162,48 @@
   }
   .row {
     display: flex;
+    align-items: center;
+    flex-wrap: wrap;
     gap: 0.5rem;
   }
   p {
     margin: 0;
+  }
+  .setup summary {
+    cursor: pointer;
+    font-weight: 600;
+    user-select: none;
+  }
+  .setup-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    margin-top: 0.7rem;
+    font-size: 0.92rem;
+  }
+  .setup-body h2 {
+    font-size: 1rem;
+    margin: 0.4rem 0 0;
+  }
+  .setup-body ol,
+  .setup-body ul {
+    margin: 0;
+    padding-left: 1.3rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+  }
+  .setup-body ul {
+    margin: 0.3rem 0;
+  }
+  .actions {
+    margin-top: 0.4rem;
+  }
+  code {
+    font-size: 0.88em;
+    padding: 0.05rem 0.3rem;
+    border-radius: 4px;
+    background: var(--bg);
+    border: 1px solid var(--line);
   }
 </style>
