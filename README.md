@@ -1,4 +1,4 @@
-(This README was written by LLM; I still gotta make a readable version.)
+(This README was written by LLM; I still gotta make a readable version. As you might guess, Gift Horse was entirely LLM-implemented. I tried to clean up all the user-visible text, though. You're not gonna believe this, but the weird-looking horse icon is human-made, too.)
 
 # 🐴 Gift Horse
 
