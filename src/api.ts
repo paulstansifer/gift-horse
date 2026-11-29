@@ -13,7 +13,7 @@ export class HttpApi implements Api {
   constructor(
     private url: string,
     private passphrase: string,
-  ) {}
+  ) { }
   async call(req: Request): Promise<Response> {
     const res = await fetch(this.url, {
       method: 'POST',
@@ -46,17 +46,19 @@ function seed(): Snapshot {
   return {
     people: [
       { id: 'mock-person-alice', name: 'Alice', birthMonth: 1, birthDay: 8, nearChristmas: true, archived: false, version: 1 },
-      { id: 'mock-person-bobby', name: 'Bobby', birthMonth: 6, birthDay: 14, nearChristmas: false, archived: false, version: 1 },
-      { id: 'mock-person-grams', name: 'Grandma', birthMonth: 12, birthDay: 19, nearChristmas: true, archived: false, version: 1 },
+      { id: 'mock-person-bob', name: 'Bob', birthMonth: 6, birthDay: 14, nearChristmas: false, archived: false, version: 1 },
+      { id: 'mock-person-eve', name: 'Eve', birthMonth: 12, birthDay: 19, nearChristmas: true, archived: false, version: 1 },
     ],
     gifts: [
-      g('mock-gift-00001', 'Lego castle', { location: 'event', personId: 'mock-person-bobby', event: 'christmas', year: 2026, state: 'approved', notes: 'https://www.lego.com/en-us/product/medieval-castle' }),
+      g('mock-gift-00001', 'Lego castle', { location: 'event', personId: 'mock-person-bob', event: 'christmas', year: 2026, state: 'approved', notes: 'https://www.lego.com/en-us/product/medieval-castle' }),
       g('mock-gift-00002', 'Puzzle', { location: 'event', personId: 'mock-person-alice', event: 'christmas', year: 2026, state: 'purchased' }),
-      g('mock-gift-00003', 'Art set', { location: 'event', personId: 'mock-person-alice', event: 'birthday', year: 2027, state: 'good' }),
-      g('mock-gift-00004', 'Slippers', { location: 'event', personId: 'mock-person-grams', event: 'christmas', year: 2025, state: 'purchased' }),
-      g('mock-gift-00005', 'Bike helmet', { location: 'personBucket', personId: 'mock-person-bobby', state: 'good' }),
+      g('mock-gift-00003', 'Paintbrushes', { location: 'event', personId: 'mock-person-alice', event: 'birthday', year: 2027, state: 'good' }),
+      g('mock-gift-00004', 'Wiretap', { location: 'event', personId: 'mock-person-eve', event: 'christmas', year: 2025, state: 'purchased' }),
+      g('mock-gift-00005', 'Bike helmet', { location: 'personBucket', personId: 'mock-person-bob', state: 'good' }),
       g('mock-gift-00006', 'Nice candle set', { state: 'idea', notes: 'Something seasonal' }),
-      g('mock-gift-00007', 'Board game: Wingspan', { state: 'good' }),
+      g('mock-gift-00007', 'Twilight Imperium', { state: 'good' }),
+      g('mock-gift-00008', 'Lockpicks', { location: 'event', personId: 'mock-person-eve', event: 'christmas', year: 2024, state: 'purchased' }),
+      g('mock-gift-00009', 'Trench coat', { location: 'event', personId: 'mock-person-eve', event: 'christmas', year: 2023, state: 'purchased' }),
     ],
   } as Snapshot;
 }
