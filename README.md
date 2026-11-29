@@ -1,3 +1,5 @@
+(This README was written by LLM; I still gotta make a readable version.)
+
 # 🐴 Gift Horse
 
 A small family gift-planning PWA. Data lives in a Google Sheet you own. A tiny Google Apps Script attached to that
@@ -66,11 +68,11 @@ conflicts.
 
 ### Layout
 
-| Path | What |
-|---|---|
-| `src/shared/` | Types and pure domain logic used by **both** frontend and backend |
-| `backend/` | Apps Script backend: `handlers.ts` (ops), `sheetStore.ts` (Sheets + lock), `main.ts` (entry) |
-| `src/` | Svelte app: `store.svelte.ts` (state, optimistic writes), `router.svelte.ts`, `views/`, `components/` |
+| Path          | What                                                                                                  |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `src/shared/` | Types and pure domain logic used by **both** frontend and backend                                     |
+| `backend/`    | Apps Script backend: `handlers.ts` (ops), `sheetStore.ts` (Sheets + lock), `main.ts` (entry)          |
+| `src/`        | Svelte app: `store.svelte.ts` (state, optimistic writes), `router.svelte.ts`, `views/`, `components/` |
 
 Writes are applied optimistically on the client using the same handler code as the server, then sent one at a time.
 The server's response (a full fresh copy of the data) replaces the local state.
