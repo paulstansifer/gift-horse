@@ -37,6 +37,8 @@ access to all your devices.
 
 The the checked-in keys in firebaseConfig.json should only work from paulstansifer.github.io; if you want to republish this, you'll need to make your own firebase databse.
 
+The API keys trigger a GitHub alert, but the LLM assures me that this setup is safe (aside from everyone being able to use the application and potentially burn through quota.)
+
 ### 2. Host the app on GitHub Pages
 
 1. Push this repo to GitHub (any repo name; the workflow uses it as the base path).
