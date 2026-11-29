@@ -31,7 +31,7 @@
     <div class="buckets">
       <div class="card">
         <GiftList
-          title={`${person.name}'s future ideas`}
+          title={`Ideas for ${person.name}`}
           gifts={future}
           target={{ location: 'personBucket', personId: person.id }}
           empty="Nothing here yet."
@@ -39,7 +39,7 @@
       </div>
       <div class="card">
         <GiftList
-          title="Shared ideas"
+          title="General ideas"
           gifts={shared}
           target={{ location: 'sharedBucket' }}
           empty="Nothing here yet."

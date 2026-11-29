@@ -1,9 +1,10 @@
 <script lang="ts">
   import type { Gift } from '../shared/types';
-  import { allowedStates, duplicatesOf, STATE_ICON, STATE_LABEL } from '../shared/domain';
+  import { allowedStates, duplicatesOf, STATE_LABEL } from '../shared/domain';
   import { app } from '../store.svelte';
   import Linkify from './Linkify.svelte';
   import DuplicateBadge from './DuplicateBadge.svelte';
+  import StateIcon from './StateIcon.svelte';
   import { drag, startDrag } from '../dnd.svelte';
 
   let {
@@ -107,7 +108,7 @@
           aria-label={STATE_LABEL[s]}
           aria-pressed={gift.state === s}
           onclick={() => gift.state !== s && app.updateGift(gift.id, gift.version, { state: s })}
-        >{STATE_ICON[s]}</button>
+        ><StateIcon state={s} /></button>
       {/each}
     </div>
     {#if editing}
@@ -240,12 +241,11 @@
     background: transparent;
     padding: 0.2rem 0.35rem;
     font-size: 1.05rem;
-    filter: grayscale(1);
+    color: inherit;
     opacity: 0.35;
     cursor: pointer;
   }
   .state.on {
-    filter: none;
     opacity: 1;
     background: var(--accent-soft);
   }

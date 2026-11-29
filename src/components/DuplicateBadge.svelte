@@ -1,6 +1,7 @@
 <script lang="ts">
-  import { STATE_ICON, STATE_LABEL, type DuplicateInfo } from '../shared/domain';
+  import { STATE_LABEL, type DuplicateInfo } from '../shared/domain';
   import { href } from '../router.svelte';
+  import StateIcon from './StateIcon.svelte';
 
   let { items }: { items: DuplicateInfo[] } = $props();
 
@@ -46,14 +47,14 @@
     aria-label={description}
     title={description}
     onclick={() => (pinned = !pinned)}
-  >📑 {items.length}</button>
+  >⧉ {items.length}</button>
   {#if open}
     <div class="pop" role="group" aria-label="Other locations">
       <div class="pop-title">Also in:</div>
       <ul>
         {#each items as i (i.gift.id)}
           <li class:same={i.sameRecipient}>
-            <span class="st" title={STATE_LABEL[i.gift.state]}>{STATE_ICON[i.gift.state]}</span>
+            <span class="st" title={STATE_LABEL[i.gift.state]}><StateIcon state={i.gift.state} /></span>
             <a href={link(i)} onclick={() => (pinned = false)}>{i.label}</a>
             {#if i.sameRecipient}<span class="chip">same person</span>{/if}
           </li>
@@ -78,9 +79,6 @@
     background: transparent;
     color: var(--muted);
     cursor: pointer;
-  }
-  .badge:not(.same) {
-    filter: grayscale(1);
   }
   .badge.same {
     background: var(--accent);

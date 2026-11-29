@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Gift } from '../shared/types';
-  import { STATE_ICON, sortGifts } from '../shared/domain';
+  import { sortGifts } from '../shared/domain';
+  import StateIcon from './StateIcon.svelte';
 
   /** Compact read-only gift list for overview screens. */
   let { gifts, empty = 'No gifts yet' }: { gifts: Gift[]; empty?: string } = $props();
@@ -11,7 +12,7 @@
 {:else}
   <ul class="mini">
     {#each sortGifts(gifts) as g (g.id)}
-      <li class:done={g.state === 'purchased'}><span class="icon">{STATE_ICON[g.state]}</span>{g.name}</li>
+      <li class:done={g.state === 'purchased'}><span class="icon"><StateIcon state={g.state} /></span>{g.name}</li>
     {/each}
   </ul>
 {/if}

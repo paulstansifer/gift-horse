@@ -18,13 +18,6 @@ export class DomainError extends Error {
   }
 }
 
-export const STATE_ICON: Record<GiftState, string> = {
-  idea: '💭',
-  good: '💡',
-  approved: '✅',
-  purchased: '🎁',
-};
-
 export const STATE_LABEL: Record<GiftState, string> = {
   idea: 'Idea',
   good: 'Good idea',

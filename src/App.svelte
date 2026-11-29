@@ -35,7 +35,7 @@
 </script>
 
 <div class="topbar">
-  <a class="brand" href="#/">🐴 Gift Horse{#if IS_MOCK}<span class="mock">mock</span>{/if}</a>
+  <a class="brand" href="#/"><img class="brand-logo" src={`${import.meta.env.BASE_URL}icons/icon.svg`} alt="" />Gift Horse{#if IS_MOCK}<span class="mock">mock</span>{/if}</a>
   <span class="sync" aria-live="polite">
     {#if app.pending > 0}Saving…{:else if app.loading}Syncing…{/if}
   </span>

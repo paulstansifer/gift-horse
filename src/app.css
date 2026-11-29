@@ -185,10 +185,18 @@ textarea {
   border-bottom: 1px solid var(--line);
 }
 .brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
   font-weight: 700;
   color: var(--text);
   text-decoration: none;
   margin-right: auto;
+}
+.brand-logo {
+  width: 1.35em;
+  height: 1.35em;
+  display: block;
 }
 .mock {
   font-size: 0.7rem;
