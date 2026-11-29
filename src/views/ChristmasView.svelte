@@ -1,9 +1,16 @@
 <script lang="ts">
   import { app } from '../store.svelte';
   import { href } from '../router.svelte';
-  import { christmasBirthdayYear, eventGifts, formatBirthday, sortPeople } from '../shared/domain';
+  import {
+    christmasBirthdayYear,
+    eventGifts,
+    formatBirthday,
+    personBucket,
+    sharedBucket,
+    sortPeople,
+  } from '../shared/domain';
   import YearNav from '../components/YearNav.svelte';
-  import MiniGiftList from '../components/MiniGiftList.svelte';
+  import GiftList from '../components/GiftList.svelte';
   import StateSummary from '../components/StateSummary.svelte';
 
   let { year }: { year: number } = $props();
@@ -13,10 +20,12 @@
       const xmas = eventGifts(app.snapshot, p.id, 'christmas', year);
       const bdayYear = p.nearChristmas ? christmasBirthdayYear(p, year) : null;
       const bday = bdayYear === null ? [] : eventGifts(app.snapshot, p.id, 'birthday', bdayYear);
-      return { p, xmas, bdayYear, bday };
+      const ideas = personBucket(app.snapshot, p.id);
+      return { p, xmas, bdayYear, bday, ideas };
     }),
   );
   const all = $derived(rows.flatMap((r) => [...r.xmas, ...r.bday]));
+  const shared = $derived(sharedBucket(app.snapshot));
 </script>
 
 <header class="page-head">
@@ -29,24 +38,44 @@
 {/if}
 
 {#each rows as r (r.p.id)}
-  <section class="card">
-    <a class="row-link" href={href.person(r.p.id)}>
-      <div class="row-head">
-        <span class="who">{r.p.name}</span>
-        <span class="go">Open ›</span>
-      </div>
-      <MiniGiftList gifts={r.xmas} />
-    </a>
-    {#if r.bdayYear !== null}
-      <a class="row-link sub" href={href.person(r.p.id)}>
-        <div class="row-head">
-          <span class="who small">🎂 Birthday · {formatBirthday(r.p, r.bdayYear)}</span>
-          <span class="go">Open ›</span>
+  <div class="person-row">
+    <div class="card">
+      <GiftList
+        title={r.p.name}
+        titleHref={href.person(r.p.id)}
+        gifts={r.xmas}
+        target={{ location: 'event', personId: r.p.id, event: 'christmas', year }}
+        empty="No gifts yet."
+      />
+      {#if r.bdayYear !== null}
+        <div class="sub-list">
+          <GiftList
+            title={`🎂 Birthday · ${formatBirthday(r.p, r.bdayYear)}`}
+            gifts={r.bday}
+            target={{ location: 'event', personId: r.p.id, event: 'birthday', year: r.bdayYear }}
+            empty="No gifts yet."
+          />
         </div>
-        <MiniGiftList gifts={r.bday} />
-      </a>
-    {/if}
-  </section>
+      {/if}
+    </div>
+    <div class="card">
+      <GiftList
+        title={`Ideas for ${r.p.name}`}
+        gifts={r.ideas}
+        target={{ location: 'personBucket', personId: r.p.id }}
+        empty="Nothing here yet."
+      />
+    </div>
+  </div>
 {:else}
   <p class="muted">No people yet. <a href={href.people()}>Add some people</a> to start planning.</p>
 {/each}
+
+<div class="card">
+  <GiftList
+    title="General ideas"
+    gifts={shared}
+    target={{ location: 'sharedBucket' }}
+    empty="Nothing here yet."
+  />
+</div>

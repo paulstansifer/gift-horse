@@ -10,12 +10,16 @@
 
   let {
     title,
+    titleHref,
+    titleNote = '',
     subtitle = '',
     gifts,
     target = null,
     empty = 'Nothing here yet.',
   }: {
     title?: string;
+    titleHref?: string;
+    titleNote?: string;
     subtitle?: string;
     gifts: Gift[];
     /** Where newly added gifts go; null hides the Add button. */
@@ -43,7 +47,9 @@
 <section class="gift-list" use:dropZone={target}>
   {#if title}
     <div class="head">
-      <h2>{title}</h2>
+      <h2>
+        {#if titleHref}<a class="title-link" href={titleHref}>{title}</a>{:else}{title}{/if}{#if titleNote}<span class="muted note">{titleNote}</span>{/if}
+      </h2>
       {#if target && !adding}
         <button class="btn small primary" onclick={() => (adding = true)}>+ Add</button>
       {/if}
@@ -91,6 +97,19 @@
   h2 {
     font-size: 1.05rem;
     margin: 0;
+  }
+  .title-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .title-link:hover {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+  .note {
+    font-size: 0.85rem;
+    font-weight: 400;
+    margin-left: 0.35rem;
   }
   .sub {
     margin: 0.2rem 0 0;

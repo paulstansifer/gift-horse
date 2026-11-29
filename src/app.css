@@ -144,26 +144,26 @@ textarea {
   justify-content: space-between;
   gap: 0.5rem;
 }
-.row-link {
-  display: block;
-  color: inherit;
-  text-decoration: none;
+
+.person-row {
+  display: grid;
+  gap: 0.8rem;
+  margin: 0 0 0.8rem;
 }
-.row-link.sub {
-  margin-top: 0.6rem;
-  padding-top: 0.6rem;
+.person-row > .card {
+  margin: 0;
+}
+@media (min-width: 860px) {
+  .person-row {
+    grid-template-columns: 1.3fr 1fr;
+    align-items: start;
+  }
+}
+
+.sub-list {
+  margin-top: 0.7rem;
+  padding-top: 0.7rem;
   border-top: 1px dashed var(--line);
-}
-.who {
-  font-weight: 600;
-}
-.who.small {
-  font-weight: 500;
-}
-.go {
-  color: var(--accent);
-  font-size: 0.85rem;
-  white-space: nowrap;
 }
 
 .loading {
