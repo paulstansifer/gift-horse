@@ -9,6 +9,7 @@
   import IdeasView from './views/IdeasView.svelte';
   import PeopleView from './views/PeopleView.svelte';
   import SettingsView from './views/SettingsView.svelte';
+  import Icon from './components/Icon.svelte';
 
   const route = $derived(router.route);
   const year = defaultChristmasYear();
@@ -38,8 +39,8 @@
   <span class="sync" aria-live="polite">
     {#if app.pending > 0}Saving…{:else if app.loading}Syncing…{/if}
   </span>
-  <button class="btn small ghost" title="Refresh" aria-label="Refresh" onclick={() => app.refresh()} disabled={app.loading || app.pending > 0}>↻</button>
-  <a class="btn small ghost" href={href.settings()} title="Settings" aria-label="Settings">⚙️</a>
+  <button class="btn small ghost" title="Refresh" aria-label="Refresh" onclick={() => app.refresh()} disabled={app.loading || app.pending > 0}><Icon name="refresh" /></button>
+  <a class="btn small ghost" href={href.settings()} title="Settings" aria-label="Settings"><Icon name="settings" /></a>
 </div>
 
 <main>
@@ -63,13 +64,13 @@
 {#if app.toast}
   <div class="toast {app.toast.kind}" role="status">
     <span>{app.toast.message}</span>
-    <button class="btn small ghost" aria-label="Dismiss" onclick={() => (app.toast = null)}>✕</button>
+    <button class="btn small ghost" aria-label="Dismiss" onclick={() => (app.toast = null)}><Icon name="close" /></button>
   </div>
 {/if}
 
 <nav class="tabs">
-  <a href={href.christmas(year)} class:on={tab === 'christmas'}><span>🎄</span>Christmas</a>
-  <a href={href.birthdays(year)} class:on={tab === 'birthdays'}><span>🎂</span>Birthdays</a>
-  <a href={href.ideas()} class:on={tab === 'ideas'}><span>🧺</span>Ideas</a>
-  <a href={href.people()} class:on={tab === 'people'}><span>👪</span>People</a>
+  <a href={href.christmas(year)} class:on={tab === 'christmas'}><span><Icon name="park" /></span>Christmas</a>
+  <a href={href.birthdays(year)} class:on={tab === 'birthdays'}><span><Icon name="cake" /></span>Birthdays</a>
+  <a href={href.ideas()} class:on={tab === 'ideas'}><span><Icon name="shopping_basket" /></span>Ideas</a>
+  <a href={href.people()} class:on={tab === 'people'}><span><Icon name="group" /></span>People</a>
 </nav>

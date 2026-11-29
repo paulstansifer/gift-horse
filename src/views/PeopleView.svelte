@@ -4,6 +4,7 @@
   import { formatBirthday, sortPeople } from '../shared/domain';
   import type { Person } from '../shared/types';
   import PersonForm from '../components/PersonForm.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let adding = $state(false);
   let editingId = $state<string | null>(null);
@@ -26,7 +27,7 @@
 </script>
 
 <header class="page-head">
-  <h1>👪 People</h1>
+  <h1><Icon name="group" /> People</h1>
   {#if !adding}
     <button class="btn primary" onclick={() => (adding = true)}>+ Add person</button>
   {/if}
@@ -68,15 +69,15 @@
           </div>
         </div>
       {:else}
-        <button class="btn small ghost delete" onclick={() => startDelete(p)}>🗑️ Delete person…</button>
+        <button class="btn small ghost delete" onclick={() => startDelete(p)}><Icon name="delete" /> Delete person…</button>
       {/if}
     {:else}
       <div class="row-head">
         <a class="who" href={href.person(p.id)}>{p.name}</a>
-        <button class="btn small ghost" onclick={() => (editingId = p.id)}>✏️ Edit</button>
+        <button class="btn small ghost" onclick={() => (editingId = p.id)}><Icon name="edit" /> Edit</button>
       </div>
       <div class="muted small">
-        🎂 {formatBirthday(p)}{p.nearChristmas ? ' · 🎄 near Christmas' : ''}{p.archived ? ' · archived' : ''}
+        <Icon name="cake" /> {formatBirthday(p)}{#if p.nearChristmas} · <Icon name="park" /> near Christmas{/if}{p.archived ? ' · archived' : ''}
       </div>
     {/if}
   </section>

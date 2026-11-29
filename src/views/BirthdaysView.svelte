@@ -5,6 +5,7 @@
   import YearNav from '../components/YearNav.svelte';
   import GiftList from '../components/GiftList.svelte';
   import StateSummary from '../components/StateSummary.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { year }: { year: number } = $props();
 
@@ -35,7 +36,8 @@
       <GiftList
         title={r.person.name}
         titleHref={href.person(r.person.id)}
-        titleNote={`· ${r.dateLabel}${r.person.nearChristmas ? ' 🎄' : ''}`}
+        titleNote={`· ${r.dateLabel}`}
+        titleNoteIcon={r.person.nearChristmas ? 'park' : undefined}
         gifts={r.gifts}
         target={{ location: 'event', personId: r.person.id, event: 'birthday', year: r.year }}
         empty="No gifts yet."
@@ -53,7 +55,7 @@
 {/snippet}
 
 <header class="page-head">
-  <h1>🎂 Birthdays</h1>
+  <h1><Icon name="cake" /> Birthdays</h1>
   <YearNav {year} hrefFor={href.birthdays} />
 </header>
 
@@ -69,7 +71,7 @@
   {/each}
 
   {#if nearChristmasRows.length > 0}
-    <h2 class="divider"><span>🎄 Near Christmas</span></h2>
+    <h2 class="divider"><span><Icon name="park" /> Near Christmas</span></h2>
     {#each nearChristmasRows as r (r.person.id)}
       {@render personRow(r)}
     {/each}

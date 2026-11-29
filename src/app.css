@@ -257,14 +257,10 @@ textarea {
 .tabs a span {
   font-size: 1.3rem;
   line-height: 1.2;
-  filter: grayscale(0.7);
 }
 .tabs a.on {
   color: var(--accent);
   font-weight: 600;
-}
-.tabs a.on span {
-  filter: none;
 }
 
 /* toast */

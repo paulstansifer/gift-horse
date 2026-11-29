@@ -2,6 +2,7 @@
   import { STATE_LABEL, type DuplicateInfo } from '../shared/domain';
   import { href } from '../router.svelte';
   import StateIcon from './StateIcon.svelte';
+  import Icon from './Icon.svelte';
 
   let { items }: { items: DuplicateInfo[] } = $props();
 
@@ -47,7 +48,7 @@
     aria-label={description}
     title={description}
     onclick={() => (pinned = !pinned)}
-  >⧉ {items.length}</button>
+  ><Icon name="filter_none" /> {items.length}</button>
   {#if open}
     <div class="pop" role="group" aria-label="Other locations">
       <div class="pop-title">Also in:</div>

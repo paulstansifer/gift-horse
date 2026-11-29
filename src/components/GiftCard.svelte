@@ -5,6 +5,7 @@
   import Linkify from './Linkify.svelte';
   import DuplicateBadge from './DuplicateBadge.svelte';
   import StateIcon from './StateIcon.svelte';
+  import Icon from './Icon.svelte';
   import { drag, startDrag } from '../dnd.svelte';
 
   let {
@@ -91,11 +92,7 @@
     <!-- Pointer-only affordance (moving gifts is drag-only). -->
     <!-- svelte-ignore a11y_no_static_element_interactions -->
     <div class="grip" title="Drag to move" onpointerdown={(e) => box && startDrag(e, gift, box)}>
-      <svg width="8" height="14" viewBox="0 0 8 14" fill="currentColor" aria-hidden="true">
-        <circle cx="2" cy="2" r="1.2" /><circle cx="6" cy="2" r="1.2" />
-        <circle cx="2" cy="7" r="1.2" /><circle cx="6" cy="7" r="1.2" />
-        <circle cx="2" cy="12" r="1.2" /><circle cx="6" cy="12" r="1.2" />
-      </svg>
+      <Icon name="drag_indicator" />
     </div>
   {/if}
   <div class="top">
@@ -126,11 +123,11 @@
       <div class="hover-actions">
         {#if !hasNotes}
           <button class="btn small icon" title="Add notes" aria-label="Add notes" onclick={() => start('notes')}>
-            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 4h12M2 8h12M2 12h7" /></svg>
+            <Icon name="notes" />
           </button>
         {/if}
         <button class="btn small icon" title="Delete" aria-label="Delete" onclick={remove}>
-          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M3.8 4l.7 9.5h7l.7-9.5M6.7 7v4M9.3 7v4" /></svg>
+          <Icon name="delete" />
         </button>
       </div>
     {/if}

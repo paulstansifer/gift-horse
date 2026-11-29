@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Person, PersonFields } from '../shared/types';
   import { daysInMonth, MONTH_NAMES } from '../shared/domain';
+  import Icon from './Icon.svelte';
 
   let {
     person = null,
@@ -61,7 +62,7 @@
   </div>
   <label class="check">
     <input type="checkbox" bind:checked={nearChristmas} />
-    🎄 Birthday is near Christmas (show it in the Christmas view)
+    <Icon name="park" /> Birthday is near Christmas (show it in the Christmas view)
   </label>
   {#if person}
     <label class="check">

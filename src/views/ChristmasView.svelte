@@ -12,6 +12,7 @@
   import YearNav from '../components/YearNav.svelte';
   import GiftList from '../components/GiftList.svelte';
   import StateSummary from '../components/StateSummary.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { year }: { year: number } = $props();
 
@@ -29,7 +30,7 @@
 </script>
 
 <header class="page-head">
-  <h1>🎄 Christmas</h1>
+  <h1><Icon name="park" /> Christmas</h1>
   <YearNav {year} hrefFor={href.christmas} />
 </header>
 
@@ -50,7 +51,8 @@
       {#if r.bdayYear !== null}
         <div class="sub-list">
           <GiftList
-            title={`🎂 Birthday · ${formatBirthday(r.p, r.bdayYear)}`}
+            titleIcon="cake"
+            title={`Birthday · ${formatBirthday(r.p, r.bdayYear)}`}
             gifts={r.bday}
             target={{ location: 'event', personId: r.p.id, event: 'birthday', year: r.bdayYear }}
             empty="No gifts yet."

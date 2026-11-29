@@ -4,6 +4,7 @@
   import { formatBirthday, personBucket, personPlan, sharedBucket } from '../shared/domain';
   import type { EventKind, Target } from '../shared/types';
   import GiftList from '../components/GiftList.svelte';
+  import Icon from '../components/Icon.svelte';
 
   let { id }: { id: string } = $props();
 
@@ -24,7 +25,7 @@
     <a class="btn small ghost" href={href.people()}>Edit people</a>
   </header>
   <p class="muted info">
-    🎂 {formatBirthday(person)}{person.nearChristmas ? ' · 🎄 near Christmas' : ''}{person.archived ? ' · archived' : ''}
+    <Icon name="cake" /> {formatBirthday(person)}{#if person.nearChristmas} · <Icon name="park" /> near Christmas{/if}{person.archived ? ' · archived' : ''}
   </p>
 
   <div class="person-grid">
@@ -53,7 +54,8 @@
         {#each y.events as ev (ev.event)}
           <div class="card">
             <GiftList
-              title={ev.event === 'christmas' ? 'Christmas' : `🎂 Birthday · ${formatBirthday(person, y.year)}`}
+              titleIcon={ev.event === 'christmas' ? undefined : 'cake'}
+              title={ev.event === 'christmas' ? 'Christmas' : `Birthday · ${formatBirthday(person, y.year)}`}
               gifts={ev.gifts}
               target={eventTarget(ev.event, y.year)}
               empty="No gifts yet."

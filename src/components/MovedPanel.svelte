@@ -2,6 +2,7 @@
   import type { Gift } from '../shared/types';
   import { locationLabel } from '../shared/domain';
   import { app } from '../store.svelte';
+  import Icon from './Icon.svelte';
 
   /** Left behind in a list after a gift is dragged out of it. `gift` is the gift as it was here. */
   let { gift }: { gift: Gift } = $props();
@@ -11,9 +12,9 @@
 </script>
 
 <li class="moved" role="status">
-  <span class="msg">↪ Moved <strong>{now?.name ?? gift.name}</strong>{#if dest} to {dest}{/if}</span>
+  <span class="msg"><Icon name="subdirectory_arrow_right" /> Moved <strong>{now?.name ?? gift.name}</strong>{#if dest} to {dest}{/if}</span>
   <button class="btn small" onclick={() => app.leaveCopy(gift.id)}>Leave a copy behind</button>
-  <button class="x" type="button" aria-label="Dismiss" title="Dismiss" onclick={() => app.dismissMoved(gift.id)}>✕</button>
+  <button class="x" type="button" aria-label="Dismiss" title="Dismiss" onclick={() => app.dismissMoved(gift.id)}><Icon name="close" /></button>
 </li>
 
 <style>

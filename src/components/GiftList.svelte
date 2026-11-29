@@ -7,19 +7,24 @@
   import { compareGifts, targetKey } from '../shared/domain';
   import { drag, dropZone } from '../dnd.svelte';
   import GiftEditor from './GiftEditor.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
 
   let {
     title,
+    titleIcon,
     titleHref,
     titleNote = '',
+    titleNoteIcon,
     subtitle = '',
     gifts,
     target = null,
     empty = 'Nothing here yet.',
   }: {
     title?: string;
+    titleIcon?: IconName;
     titleHref?: string;
     titleNote?: string;
+    titleNoteIcon?: IconName;
     subtitle?: string;
     gifts: Gift[];
     /** Where newly added gifts go; null hides the Add button. */
@@ -48,7 +53,7 @@
   {#if title}
     <div class="head">
       <h2>
-        {#if titleHref}<a class="title-link" href={titleHref}>{title}</a>{:else}{title}{/if}{#if titleNote}<span class="muted note">{titleNote}</span>{/if}
+        {#if titleIcon}<Icon name={titleIcon} /> {/if}{#if titleHref}<a class="title-link" href={titleHref}>{title}</a>{:else}{title}{/if}{#if titleNote}<span class="muted note">{titleNote}{#if titleNoteIcon} <Icon name={titleNoteIcon} />{/if}</span>{/if}
       </h2>
       {#if target && !adding}
         <button class="btn small primary" onclick={() => (adding = true)}>+ Add</button>

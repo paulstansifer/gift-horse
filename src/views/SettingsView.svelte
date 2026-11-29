@@ -1,6 +1,7 @@
 <script lang="ts">
   import { app, makeApi } from '../store.svelte';
   import { IS_MOCK } from '../api';
+  import Icon from '../components/Icon.svelte';
 
   // svelte-ignore state_referenced_locally
   let url = $state(app.settings.url);
@@ -56,7 +57,7 @@
 </script>
 
 <header class="page-head">
-  <h1>⚙️ Settings</h1>
+  <h1><Icon name="settings" /> Settings</h1>
 </header>
 
 {#if IS_MOCK}
@@ -133,8 +134,8 @@
         In the sheet, open <strong>Extensions → Apps Script</strong>. Delete the contents of <code>Code.gs</code>, paste
         in the backend script, and save.
         <div class="row actions">
-          <button type="button" class="btn small" onclick={copyCode} disabled={copying}>📋 Copy Code.gs</button>
-          <a class="btn small" href={codeGsUrl} download="Code.gs">⬇ Download Code.gs</a>
+          <button type="button" class="btn small" onclick={copyCode} disabled={copying}><Icon name="content_copy" /> Copy Code.gs</button>
+          <a class="btn small" href={codeGsUrl} download="Code.gs"><Icon name="download" /> Download Code.gs</a>
           {#if copyStatus}<span class="small muted">{copyStatus}</span>{/if}
         </div>
       </li>

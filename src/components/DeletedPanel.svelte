@@ -1,14 +1,15 @@
 <script lang="ts">
   import type { Gift } from '../shared/types';
   import { app } from '../store.svelte';
+  import Icon from './Icon.svelte';
 
   let { gift }: { gift: Gift } = $props();
 </script>
 
 <li class="deleted" role="status">
-  <span class="msg">🗑️ Deleted <strong>{gift.name}</strong></span>
-  <button class="btn small" onclick={() => app.undoDelete(gift.id)}>↩ Undo</button>
-  <button class="x" type="button" aria-label="Dismiss" title="Dismiss" onclick={() => app.dismissDeleted(gift.id)}>✕</button>
+  <span class="msg"><Icon name="delete" /> Deleted <strong>{gift.name}</strong></span>
+  <button class="btn small" onclick={() => app.undoDelete(gift.id)}><Icon name="undo" /> Undo</button>
+  <button class="x" type="button" aria-label="Dismiss" title="Dismiss" onclick={() => app.dismissDeleted(gift.id)}><Icon name="close" /></button>
 </li>
 
 <style>
